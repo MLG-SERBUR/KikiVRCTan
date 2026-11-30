@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Serilog;
 
 namespace KikitanTranslator.Utility;
@@ -378,18 +379,52 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // 0 = HMD, 1 = left hand/controller, 2 = right hand/controller
-    [JsonProperty("overlay_anchor")] private int _overlayAnchor = 0;
+    // FORK: one VR overlay per anchor, each independently enabled
+    // (0 = HMD, 1 = left hand/controller, 2 = right hand/controller).
+    // Replaces the single shared overlay_anchor.
+    [JsonProperty("overlay_hmd_enabled")] private bool _overlayHmdEnabled = true;
 
     [JsonIgnore]
-    public int OverlayAnchor
+    public bool OverlayHmdEnabled
     {
-        get => _overlayAnchor;
+        get => _overlayHmdEnabled;
         set
         {
-            if (_overlayAnchor != value)
+            if (_overlayHmdEnabled != value)
             {
-                _overlayAnchor = value;
+                _overlayHmdEnabled = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_left_enabled")] private bool _overlayLeftEnabled = false;
+
+    [JsonIgnore]
+    public bool OverlayLeftEnabled
+    {
+        get => _overlayLeftEnabled;
+        set
+        {
+            if (_overlayLeftEnabled != value)
+            {
+                _overlayLeftEnabled = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_right_enabled")] private bool _overlayRightEnabled = false;
+
+    [JsonIgnore]
+    public bool OverlayRightEnabled
+    {
+        get => _overlayRightEnabled;
+        set
+        {
+            if (_overlayRightEnabled != value)
+            {
+                _overlayRightEnabled = value;
                 OnPropertyChanged();
             }
         }
@@ -461,50 +496,147 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // Position offset in meters, applied on top of the anchor preset.
-    [JsonProperty("overlay_pos_x")] private double _overlayPosX = 0;
+    // Position offset in meters, applied on top of the anchor preset —
+    // one per anchor now (was a single shared overlay_pos_x).
+    [JsonProperty("overlay_pos_x_hmd")] private double _overlayPosXHmd = 0;
 
     [JsonIgnore]
-    public double OverlayPosX
+    public double OverlayPosXHmd
     {
-        get => _overlayPosX;
+        get => _overlayPosXHmd;
         set
         {
-            if (_overlayPosX != value)
+            if (_overlayPosXHmd != value)
             {
-                _overlayPosX = value;
+                _overlayPosXHmd = value;
                 OnPropertyChanged();
             }
         }
     }
 
-    [JsonProperty("overlay_pos_y")] private double _overlayPosY = 0;
+    [JsonProperty("overlay_pos_x_left")] private double _overlayPosXLeft = 0;
 
     [JsonIgnore]
-    public double OverlayPosY
+    public double OverlayPosXLeft
     {
-        get => _overlayPosY;
+        get => _overlayPosXLeft;
         set
         {
-            if (_overlayPosY != value)
+            if (_overlayPosXLeft != value)
             {
-                _overlayPosY = value;
+                _overlayPosXLeft = value;
                 OnPropertyChanged();
             }
         }
     }
 
-    [JsonProperty("overlay_pos_z")] private double _overlayPosZ = 0;
+    [JsonProperty("overlay_pos_x_right")] private double _overlayPosXRight = 0;
 
     [JsonIgnore]
-    public double OverlayPosZ
+    public double OverlayPosXRight
     {
-        get => _overlayPosZ;
+        get => _overlayPosXRight;
         set
         {
-            if (_overlayPosZ != value)
+            if (_overlayPosXRight != value)
             {
-                _overlayPosZ = value;
+                _overlayPosXRight = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_pos_y_hmd")] private double _overlayPosYHmd = 0;
+
+    [JsonIgnore]
+    public double OverlayPosYHmd
+    {
+        get => _overlayPosYHmd;
+        set
+        {
+            if (_overlayPosYHmd != value)
+            {
+                _overlayPosYHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_pos_y_left")] private double _overlayPosYLeft = 0;
+
+    [JsonIgnore]
+    public double OverlayPosYLeft
+    {
+        get => _overlayPosYLeft;
+        set
+        {
+            if (_overlayPosYLeft != value)
+            {
+                _overlayPosYLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_pos_y_right")] private double _overlayPosYRight = 0;
+
+    [JsonIgnore]
+    public double OverlayPosYRight
+    {
+        get => _overlayPosYRight;
+        set
+        {
+            if (_overlayPosYRight != value)
+            {
+                _overlayPosYRight = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_pos_z_hmd")] private double _overlayPosZHmd = 0;
+
+    [JsonIgnore]
+    public double OverlayPosZHmd
+    {
+        get => _overlayPosZHmd;
+        set
+        {
+            if (_overlayPosZHmd != value)
+            {
+                _overlayPosZHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_pos_z_left")] private double _overlayPosZLeft = 0;
+
+    [JsonIgnore]
+    public double OverlayPosZLeft
+    {
+        get => _overlayPosZLeft;
+        set
+        {
+            if (_overlayPosZLeft != value)
+            {
+                _overlayPosZLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_pos_z_right")] private double _overlayPosZRight = 0;
+
+    [JsonIgnore]
+    public double OverlayPosZRight
+    {
+        get => _overlayPosZRight;
+        set
+        {
+            if (_overlayPosZRight != value)
+            {
+                _overlayPosZRight = value;
                 OnPropertyChanged();
             }
         }
@@ -708,7 +840,8 @@ public static class AppConfig
 
         try
         {
-            ConfigObject? cfg = JsonConvert.DeserializeObject<ConfigObject>(File.ReadAllText(configPath));
+            var text = File.ReadAllText(configPath);
+            ConfigObject? cfg = JsonConvert.DeserializeObject<ConfigObject>(text);
             if (cfg == null)
             {
                 Log.Error("[CFG]  Deserialization result returned null!");
@@ -717,6 +850,10 @@ public static class AppConfig
             }
 
             ConfigObject = cfg;
+            // FORK: migrate the single shared anchor/position to per-anchor
+            // settings (runs before PropertyChanged is attached, so it
+            // does not trigger a save; the next save persists it).
+            MigrateOverlayAnchors(cfg, text);
             ConfigObject.PropertyChanged += OnConfigPropertyChanged;
             _currentConfigPath = configPath;
             
@@ -727,6 +864,38 @@ public static class AppConfig
             Log.Error($"[CFG]  Error occured while trying to load the config file!: {e}");
 
             return;
+        }
+    }
+
+    // FORK: one-time migration from the single shared anchor/position
+    // (overlay_anchor, overlay_pos_x/y/z) to per-anchor settings. Only
+    // runs when the file has the old keys but not the new ones: the old
+    // anchor becomes the one enabled anchor, and the old position is
+    // copied to all three anchors so nothing moves.
+    private static void MigrateOverlayAnchors(ConfigObject cfg, string text)
+    {
+        try
+        {
+            var raw = JObject.Parse(text);
+            if (raw["overlay_hmd_enabled"] != null || raw["overlay_anchor"] == null) return;
+
+            var anchor = Math.Clamp((int?)raw["overlay_anchor"] ?? 0, 0, 2);
+            var px = (double?)raw["overlay_pos_x"] ?? 0;
+            var py = (double?)raw["overlay_pos_y"] ?? 0;
+            var pz = (double?)raw["overlay_pos_z"] ?? 0;
+
+            cfg.OverlayHmdEnabled = anchor == 0;
+            cfg.OverlayLeftEnabled = anchor == 1;
+            cfg.OverlayRightEnabled = anchor == 2;
+            cfg.OverlayPosXHmd = cfg.OverlayPosXLeft = cfg.OverlayPosXRight = px;
+            cfg.OverlayPosYHmd = cfg.OverlayPosYLeft = cfg.OverlayPosYRight = py;
+            cfg.OverlayPosZHmd = cfg.OverlayPosZLeft = cfg.OverlayPosZRight = pz;
+
+            Log.Information("[FORK] Migrated overlay anchor {Anchor} to per-anchor settings", anchor);
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[FORK] Overlay anchor migration failed; keeping defaults");
         }
     }
     

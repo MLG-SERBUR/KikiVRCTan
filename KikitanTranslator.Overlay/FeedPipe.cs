@@ -21,16 +21,41 @@ public sealed class FeedPipeConfig
     [JsonProperty("maxEntries")] public int MaxEntries { get; set; } = 6;
     [JsonProperty("fontSize")] public int FontSize { get; set; } = 64;
     [JsonProperty("opacity")] public int Opacity { get; set; } = 85;
-    [JsonProperty("anchor")] public int Anchor { get; set; } = 0;
+    // FORK: one VR overlay per anchor, each independently enabled, each
+    // with its own position (was a single shared anchor + posX/Y/Z).
+    [JsonProperty("hmdEnabled")] public bool HmdEnabled { get; set; } = true;
+    [JsonProperty("leftEnabled")] public bool LeftEnabled { get; set; } = false;
+    [JsonProperty("rightEnabled")] public bool RightEnabled { get; set; } = false;
     [JsonProperty("widthCm")] public int WidthCm { get; set; } = 90;
     [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
     [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
     [JsonProperty("displayDurationSec")] public int DisplayDurationSec { get; set; }
     [JsonProperty("fadeoutDurationSec")] public int FadeoutDurationSec { get; set; } = 2;
-    [JsonProperty("posX")] public double PosX { get; set; }
-    [JsonProperty("posY")] public double PosY { get; set; }
-    [JsonProperty("posZ")] public double PosZ { get; set; }
+    [JsonProperty("posXHmd")] public double PosXHmd { get; set; }
+    [JsonProperty("posYHmd")] public double PosYHmd { get; set; }
+    [JsonProperty("posZHmd")] public double PosZHmd { get; set; }
+    [JsonProperty("posXLeft")] public double PosXLeft { get; set; }
+    [JsonProperty("posYLeft")] public double PosYLeft { get; set; }
+    [JsonProperty("posZLeft")] public double PosZLeft { get; set; }
+    [JsonProperty("posXRight")] public double PosXRight { get; set; }
+    [JsonProperty("posYRight")] public double PosYRight { get; set; }
+    [JsonProperty("posZRight")] public double PosZRight { get; set; }
     [JsonProperty("showOriginal")] public bool ShowOriginal { get; set; } = true;
+
+    /// <summary>FORK: this anchor's enabled flag and position offset.</summary>
+    public bool IsEnabled(int anchor) => anchor switch
+    {
+        1 => LeftEnabled,
+        2 => RightEnabled,
+        _ => HmdEnabled,
+    };
+
+    public (double X, double Y, double Z) PositionFor(int anchor) => anchor switch
+    {
+        1 => (PosXLeft, PosYLeft, PosZLeft),
+        2 => (PosXRight, PosYRight, PosZRight),
+        _ => (PosXHmd, PosYHmd, PosZHmd),
+    };
 }
 
 public sealed class FeedPipeState

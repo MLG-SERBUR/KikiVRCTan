@@ -17,8 +17,9 @@ public class OpenVROverlay : Application
     private float overlayDistance = -1.5f;
     private float verticalOffset = -0.55f;
 
-    // FORK (feed-overlay): 0=HMD, 1=left hand, 2=right hand. Feed display state.
-    private int _anchor;
+    // FORK (feed-overlay): 0=HMD, 1=left hand, 2=right hand. Fixed per
+    // instance — one instance per enabled anchor. Feed display state.
+    private readonly int _anchor;
     private readonly object _feedLock = new();
     private MemoryStream? _pendingFeed;
     private FeedPipeConfig? _pendingFeedConfig;
@@ -29,11 +30,20 @@ public class OpenVROverlay : Application
     private DateTime _feedHideAt = DateTime.MaxValue;
     private float _baseAlpha = 0.85f;
 
-    public OpenVROverlay() : base(ApplicationType.Overlay)
+    // FORK: one instance per anchor (0=HMD, 1=left, 2=right); each gets
+    // its own overlay key, so several anchors can show at once.
+    public OpenVROverlay(int anchor = 0) : base(ApplicationType.Overlay)
     {
+        _anchor = Math.Clamp(anchor, 0, 2);
         Console.WriteLine("Starting overlay...");
 
-        overlay = new OVRSharp.Overlay("kikitan-overlay", "Kikitan Overlay");
+        var (key, name) = _anchor switch
+        {
+            1 => ("kikitan-overlay-left", "Kikitan Overlay (Left)"),
+            2 => ("kikitan-overlay-right", "Kikitan Overlay (Right)"),
+            _ => ("kikitan-overlay-hmd", "Kikitan Overlay (HMD)"),
+        };
+        overlay = new OVRSharp.Overlay(key, name);
 
         overlay.WidthInMeters = 0.8f;
         overlay.Alpha = 0.8f;
@@ -55,6 +65,22 @@ public class OpenVROverlay : Application
             _pendingFeed = png;
             _pendingFeedConfig = config;
         }
+    }
+
+    /// <summary>
+    /// FORK (feed-overlay): hide this anchor's overlay (its anchor was
+    /// disabled). The loop keeps running; a later ShowFeed re-shows it.
+    /// </summary>
+    public void HideFeed()
+    {
+        lock (_feedLock)
+        {
+            _pendingFeed?.Dispose();
+            _pendingFeed = null;
+            _pendingFeedConfig = null;
+        }
+        _feedActive = false;
+        overlay.Hide();
     }
 
     private void UpdateOverlayTransforms()
@@ -87,12 +113,14 @@ public class OpenVROverlay : Application
         if (device == OpenVR.k_unTrackedDeviceIndex_Hmd)
             x = system.GetEyeToHeadTransform(EVREye.Eye_Left).m3;
 
-        // FORK (feed-overlay): VRCT-like position offset, relative to the anchor.
+        // FORK (feed-overlay): this instance's own position offset,
+        // relative to its anchor.
         if (_feedConfig != null)
         {
-            x += (float)_feedConfig.PosX;
-            y += (float)_feedConfig.PosY;
-            z += (float)_feedConfig.PosZ;
+            var (px, py, pz) = _feedConfig.PositionFor(_anchor);
+            x += (float)px;
+            y += (float)py;
+            z += (float)pz;
         }
 
         HmdMatrix34_t overlayTransform = new HmdMatrix34_t
@@ -147,7 +175,6 @@ public class OpenVROverlay : Application
 
                     if (feedConfig != null)
                     {
-                        _anchor = Math.Clamp(feedConfig.Anchor, 0, 2);
                         overlay.WidthInMeters = Math.Clamp(feedConfig.WidthCm / 100f, 0.2f, 3f);
                         _baseAlpha = Math.Clamp(feedConfig.Opacity / 100f, 0.1f, 1f);
                         _feedConfig = feedConfig;

@@ -6,9 +6,13 @@ using SkiaSharp;
 public class OverlayServer
 {
     private Form1 _form;
-    private OpenVROverlay _openvroverlay;
+    // FORK: one VR overlay instance per anchor (0=HMD, 1=left, 2=right),
+    // created lazily when its anchor is enabled; never destroyed, just
+    // hidden when disabled (the ImageLoop has no stop path).
+    private readonly OpenVROverlay?[] _vrOverlays = new OpenVROverlay?[3];
 
     private bool _desktop;
+    private bool _vr;
     private bool _readersStarted;
     private readonly object _readersLock = new();
 
@@ -68,14 +72,22 @@ public class OverlayServer
         _desktop = true;
     }
 
-    public void StartOpenVR(OpenVROverlay openVROverlay)
+    public void StartOpenVR()
     {
         EnsureReaders();
 
-        _openvroverlay = openVROverlay;
-        // FORK (feed-overlay): don't block the main thread; the desktop form
-        // can now run alongside the VR overlay.
-        Task.Run(() => _openvroverlay.ImageLoop());
+        // FORK: VR overlay instances are created lazily per enabled anchor
+        // on the first feed frame; don't block the main thread.
+        _vr = true;
+    }
+
+    private static OpenVROverlay CreateVrOverlay(int anchor)
+    {
+        var vr = new OpenVROverlay(anchor);
+        // FORK (feed-overlay): don't block the feed-reader thread; the
+        // desktop form can now run alongside the VR overlays.
+        Task.Run(() => vr.ImageLoop());
+        return vr;
     }
 
     public void SendText(string text, bool noLanguageSpace, int time = 5000)
@@ -90,10 +102,8 @@ public class OverlayServer
             _form.SetImage(image, time);
         }
         // FORK: desktop and VR run side by side now; feed both, not either/or.
-        if (_openvroverlay != null)
-        {
-            _openvroverlay.AddToQueue(new MemoryStream(img), time);
-        }
+        foreach (var vr in _vrOverlays)
+            vr?.AddToQueue(new MemoryStream(img), time);
 
         Console.WriteLine("Image received!");
     }
@@ -312,9 +322,22 @@ public class OverlayServer
                 _form.DisableDesktopOverlay();
             }
         }
-        if (_openvroverlay != null)
+        // FORK: one VR overlay per enabled anchor. Instances are created
+        // lazily and hidden (never destroyed) when their anchor is off.
+        if (_vr)
         {
-            _openvroverlay.ShowFeed(new MemoryStream(png), state.Config);
+            for (int anchor = 0; anchor < 3; anchor++)
+            {
+                if (state.Config.IsEnabled(anchor))
+                {
+                    _vrOverlays[anchor] ??= CreateVrOverlay(anchor);
+                    _vrOverlays[anchor]!.ShowFeed(new MemoryStream(png), state.Config);
+                }
+                else
+                {
+                    _vrOverlays[anchor]?.HideFeed();
+                }
+            }
         }
 
         Console.WriteLine("Feed frame received!");

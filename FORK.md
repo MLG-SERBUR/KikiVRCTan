@@ -55,18 +55,22 @@ heap, working set, private bytes) from the same benchmark work.
   settings column, tap it to hide/show the log; the 20px strip stays
   grabbable by touch either way.
   One scrolling page of VRCT-style collapsible sections instead of tabs,
-  split into two views in the same window: Main (Control, Send text,
-  Languages — all start expanded) and Settings (Voice, VRChat, Overlay,
-  API keys, Display — all start collapsed), switched by a WinUI Pivot at
+  split into three views in the same window: Main (Control, Send text,
+  Languages — all start expanded), Overlay (Desktop, HMD, Left hand, Right
+  hand, Shared), and Settings (Voice, VRChat, API keys, Display — all start
+  collapsed), switched by a WinUI Pivot at
   the top of the left column (the Windows Phone metro pivot; each PivotItem
   holds its view's ScrollViewer, so no code reacts to the switch). Control holds Start/Stop
   and Send text; Languages holds the From dropdown, the To dropdown, and
   the target-language quick buttons under it. Main also holds an Advanced
-  expander (starts collapsed) with the translate/transcription and overlay
-  options as ToggleSwitches — show transcription, translate my/incoming
-  speech, transcription only, desktop overlay, show original text, show own
-  mic in feed — moved out of the Settings Voice/Overlay sections so they
-  aren't buried. The VRChat checkboxes stay checkboxes in Settings. Start/Stop and Restart to
+  expander (starts collapsed) with the translate/transcription options as
+  ToggleSwitches — show transcription, translate my/incoming speech,
+  transcription only — moved out of the Settings Voice section so they
+  aren't buried. The Overlay pivot holds one section per overlay: Desktop
+  (enable toggle), HMD / Left hand / Right hand (each an enable toggle
+  plus its own position X/Y/Z), and Shared (max entries, font size, width,
+  opacity, display sec, fadeout sec, show original text, show own mic in
+  feed). The VRChat checkboxes stay checkboxes in Settings. Start/Stop and Restart to
   update use the system accent button style so the two actions users must
   notice stand out. Voice holds speech: From/
   recognizer/translator/mic (the To dropdown lives only in Languages,
@@ -109,13 +113,17 @@ heap, working set, private bytes) from the same benchmark work.
 
 - `Utility/AppConfig.cs`: overlay/feed settings
   (`overlay_max_entries`, `overlay_font_size`, `overlay_opacity`,
-  `overlay_anchor`, `overlay_width_cm`,
+  `overlay_hmd_enabled` / `overlay_left_enabled` / `overlay_right_enabled`,
+  `overlay_width_cm`,
   `overlay_show_original`, `overlay_display_duration_sec`,
-  `overlay_fadeout_duration_sec`, `overlay_pos_x/y/z`,
+  `overlay_fadeout_duration_sec`, `overlay_pos_x/y/z_hmd/left/right`,
   `desktop_overlay_enabled`) plus Uno-only UI settings
   (`ui_scale`: window/control scale percent, applied live with no restart;
   `log_font_size`). Unknown to upstream builds, which ignore extra
-  JSON members.
+  JSON members. One-time migration on load: a config with the old single
+  `overlay_anchor` + `overlay_pos_x/y/z` (and no per-anchor keys) enables
+  that anchor and copies its position to all three anchors, so nothing
+  moves; the old keys are dropped on the next save.
 
 **`KikitanTranslator.Overlay`** — additive + small marked edits:
 
@@ -129,9 +137,12 @@ heap, working set, private bytes) from the same benchmark work.
   (the log feed still shows them). An empty feed renders fully transparent —
   no "Waiting for speech…" placeholder.
 - `OverlayServer.cs` — `StartFeedReader` poll loop; `SendFeed` routes rendered
-  feed frames to the desktop form / VR overlay.
-- `OpenVROverlay.cs` — anchor presets (HMD / left hand / right hand, with HMD
-  fallback when a controller isn't tracked), VRCT-like position offsets,
+  feed frames to the desktop form / VR overlays. One `OpenVROverlay`
+  instance per enabled anchor (created lazily, hidden — never destroyed —
+  when its anchor is turned off); all enabled anchors get the same frame.
+- `OpenVROverlay.cs` — one instance per anchor (HMD / left hand / right
+  hand, each with its own overlay key), anchor presets with HMD
+  fallback when a controller isn't tracked, per-anchor position offsets,
   display duration + fadeout, persistent feed display, per-tick transform
   updates for hand tracking, width/opacity from config. Legacy timed
   single-message path preserved.

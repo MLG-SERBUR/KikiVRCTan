@@ -24,7 +24,7 @@ try
         new FeedEntry { Timestamp = new DateTime(2026, 10, 10, 12, 0, 5), FromDesktop = true, Original = "こんにちは", Translation = "Hello" },
         new FeedEntry { Timestamp = new DateTime(2026, 10, 10, 12, 0, 9), FromDesktop = false, Original = "How is the quest performance today", Translation = "" },
     };
-    var config = new FeedPipeConfigDto { MaxEntries = 6, FontSize = 64, Opacity = 85, Anchor = 1, WidthCm = 90, ShowTimestamps = true, DesktopOverlay = true };
+    var config = new FeedPipeConfigDto { MaxEntries = 6, FontSize = 64, Opacity = 85, LeftEnabled = true, WidthCm = 90, ShowTimestamps = true, DesktopOverlay = true };
 
     writer.Write(entries, config);
     var s1 = reader.Read();
@@ -32,7 +32,7 @@ try
     Check(s1?.Entries.Count == 3, "pipe: 3 entries round-trip");
     Check(s1?.Entries[0].Original == "Hello everyone" && s1?.Entries[0].Translation == "みなさんこんにちは", "pipe: CJK content intact");
     Check(s1?.Entries[1].FromDesktop == true, "pipe: direction flag intact");
-    Check(s1?.Config.Anchor == 1 && s1?.Config.WidthCm == 90 && s1?.Config.DesktopOverlay == true, "pipe: config intact");
+    Check(s1?.Config.LeftEnabled == true && s1?.Config.WidthCm == 90 && s1?.Config.DesktopOverlay == true, "pipe: config intact");
 
     var s2 = reader.Read();
     Check(s2 == null, "pipe: no-change read returns null");
@@ -52,7 +52,7 @@ catch (PlatformNotSupportedException)
     var dto = new FeedPipeStateDto
     {
         Counter = 42,
-        Config = new FeedPipeConfigDto { MaxEntries = 6, FontSize = 64, Opacity = 85, Anchor = 1, WidthCm = 90, ShowTimestamps = true, DesktopOverlay = true, DisplayDurationSec = 10, FadeoutDurationSec = 3, PosX = 0.1, PosY = -0.2, PosZ = 0.3, ShowOriginal = false },
+        Config = new FeedPipeConfigDto { MaxEntries = 6, FontSize = 64, Opacity = 85, LeftEnabled = true, WidthCm = 90, ShowTimestamps = true, DesktopOverlay = true, DisplayDurationSec = 10, FadeoutDurationSec = 3, PosXLeft = 0.1, PosYLeft = -0.2, PosZLeft = 0.3, ShowOriginal = false },
         Entries = [new FeedPipeEntryDto { Timestamp = new DateTime(2026, 10, 10, 12, 0, 1), FromDesktop = true, Original = "orig", Translation = "trans" }],
     };
     // Mirror FeedPipeWriter.Write's serialization:
@@ -60,8 +60,8 @@ catch (PlatformNotSupportedException)
     var back = Newtonsoft.Json.JsonConvert.DeserializeObject<FeedPipeState>(json);
     Check(back != null && back.Counter == 42, "wire: counter survives");
     Check(back?.Entries.Count == 1 && back.Entries[0].Original == "orig" && back.Entries[0].FromDesktop, "wire: entry survives");
-    Check(back?.Config.Anchor == 1 && back.Config.ShowOriginal == false && back.Config.DisplayDurationSec == 10
-        && Math.Abs(back.Config.PosY - (-0.2)) < 1e-9, "wire: config survives");
+    Check(back?.Config.LeftEnabled == true && back.Config.ShowOriginal == false && back.Config.DisplayDurationSec == 10
+        && Math.Abs(back.Config.PosYLeft - (-0.2)) < 1e-9, "wire: config survives");
 }
 
 // ---------- 2. Renderer scenarios ----------
@@ -78,7 +78,7 @@ byte[] Render(string name, FeedPipeState state, int minBytes = 1000)
     return png;
 }
 
-var baseConfig = new FeedPipeConfig { MaxEntries = 6, FontSize = 64, Opacity = 85, Anchor = 0, WidthCm = 90, ShowTimestamps = true, DesktopOverlay = true };
+var baseConfig = new FeedPipeConfig { MaxEntries = 6, FontSize = 64, Opacity = 85, WidthCm = 90, ShowTimestamps = true, DesktopOverlay = true };
 
 var emptyPng = Render("empty", new FeedPipeState { Counter = 1, Config = baseConfig, Entries = [] }, minBytes: 0);
 // FORK: an empty feed renders fully transparent — no placeholder box.
@@ -140,7 +140,7 @@ Render("stt-only", new FeedPipeState
 Render("no-timestamps", new FeedPipeState
 {
     Counter = 6,
-    Config = new FeedPipeConfig { MaxEntries = 4, FontSize = 96, Opacity = 100, Anchor = 2, WidthCm = 70, ShowTimestamps = false, DesktopOverlay = true },
+    Config = new FeedPipeConfig { MaxEntries = 4, FontSize = 96, Opacity = 100, RightEnabled = true, WidthCm = 70, ShowTimestamps = false, DesktopOverlay = true },
     Entries =
     [
         new() { Timestamp = new DateTime(2026, 10, 10, 12, 4, 0), FromDesktop = true, Original = "Bigger font test", Translation = "大きいフォントのテスト" },

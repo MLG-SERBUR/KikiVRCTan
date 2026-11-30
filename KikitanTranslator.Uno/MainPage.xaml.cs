@@ -382,13 +382,17 @@ public sealed partial class MainPage : Page
     private void ApplyUiLanguage()
     {
         MainPivotItem.Header = T("Main");
+        OverlayPivotItem.Header = T("Overlay");
         SettingsPivotItem.Header = T("Settings");
         DisplayGroupHeader.Text = T("Display");
         VoiceGroupHeader.Text = T("Voice");
         VrChatGroupHeader.Text = T("VRChat");
         ApiKeysGroupHeader.Text = T("API keys");
-        OverlayGroupHeader.Text = T("Overlay");
         AdvancedGroupHeader.Text = T("Advanced");
+        DesktopSectionHeader.Text = T("Desktop");
+        LeftSectionHeader.Text = T("Left hand");
+        RightSectionHeader.Text = T("Right hand");
+        SharedSectionHeader.Text = T("Shared");
 
         StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
@@ -410,16 +414,21 @@ public sealed partial class MainPage : Page
         UiSizeLabel.Text = T("UI size %:");
         GroqLabel.Text = T("Groq:");
         GeminiLabel.Text = T("Gemini:");
-        AnchorLabel.Text = T("Anchor:");
         MaxEntriesLabel.Text = T("Max entries:");
         OverlayFontSizeLabel.Text = T("Font size:");
         WidthCmLabel.Text = T("Width (cm):");
         OpacityLabel.Text = T("Opacity %:");
         DisplaySecLabel.Text = T("Display sec (0=always):");
         FadeoutSecLabel.Text = T("Fadeout sec:");
-        PosXLabel.Text = T("Pos X (m):");
-        PosYLabel.Text = T("Pos Y (m):");
-        PosZLabel.Text = T("Pos Z (m):");
+        PosXHmdLabel.Text = T("Pos X (m):");
+        PosYHmdLabel.Text = T("Pos Y (m):");
+        PosZHmdLabel.Text = T("Pos Z (m):");
+        PosXLeftLabel.Text = T("Pos X (m):");
+        PosYLeftLabel.Text = T("Pos Y (m):");
+        PosZLeftLabel.Text = T("Pos Z (m):");
+        PosXRightLabel.Text = T("Pos X (m):");
+        PosYRightLabel.Text = T("Pos Y (m):");
+        PosZRightLabel.Text = T("Pos Z (m):");
 
         SendToChatboxBox.Content = T("Send to chatbox");
         ShowTranscriptionBox.Header = T("Show transcription");
@@ -431,19 +440,11 @@ public sealed partial class MainPage : Page
         DisableWhenMutedBox.Content = T("Disable when muted");
         SendUserDataBox.Content = T("Send user data (OSC)");
         DesktopOverlayBox.Header = T("Desktop overlay");
+        HmdEnabledBox.Header = T("Enabled");
+        LeftEnabledBox.Header = T("Enabled");
+        RightEnabledBox.Header = T("Enabled");
         ShowOriginalBox.Header = T("Show original text");
         ShowOwnMicBox.Header = T("Show own mic in feed");
-
-        // Anchor options carry translated strings, so rebuild them here;
-        // the selection is restored (LoadFromConfig on startup, here on
-        // language change).
-        AnchorCombo.ItemsSource = new List<LangOption>
-        {
-            new("0", "HMD"),
-            new("1", T("Left hand")),
-            new("2", T("Right hand")),
-        };
-        AnchorCombo.SelectedIndex = Math.Clamp(_cfg.OverlayAnchor, 0, 2);
     }
 
     private void WireControls()
@@ -485,10 +486,6 @@ public sealed partial class MainPage : Page
         {
             if (!_loading && TranslatorCombo.SelectedItem is LangOption o) _cfg.Translator = int.Parse(o.Code);
         };
-        AnchorCombo.SelectionChanged += (_, _) =>
-        {
-            if (!_loading && AnchorCombo.SelectedItem is LangOption o) _cfg.OverlayAnchor = int.Parse(o.Code);
-        };
         MicCombo.SelectionChanged += (_, _) =>
         {
             if (!_loading && MicCombo.SelectedItem is string name) _cfg.Microphone = name;
@@ -503,6 +500,9 @@ public sealed partial class MainPage : Page
         WireCheck(DisableWhenMutedBox, v => _cfg.DisableWhenMuted = v);
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
+        WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
+        WireCheck(LeftEnabledBox, v => _cfg.OverlayLeftEnabled = v);
+        WireCheck(RightEnabledBox, v => _cfg.OverlayRightEnabled = v);
         WireCheck(ShowOriginalBox, v => _cfg.OverlayShowOriginal = v);
         WireCheck(ShowOwnMicBox, v => _cfg.FeedShowOwn = v);
         // FORK: toggling transcription re-renders the feed, so existing
@@ -526,9 +526,15 @@ public sealed partial class MainPage : Page
         WireNum(WidthCmBox, v => _cfg.OverlayWidthCm = v);
         WireNum(DisplaySecBox, v => _cfg.OverlayDisplayDurationSec = v);
         WireNum(FadeoutSecBox, v => _cfg.OverlayFadeoutDurationSec = v);
-        WireDbl(PosXBox, v => _cfg.OverlayPosX = v);
-        WireDbl(PosYBox, v => _cfg.OverlayPosY = v);
-        WireDbl(PosZBox, v => _cfg.OverlayPosZ = v);
+        WireDbl(PosXHmdBox, v => _cfg.OverlayPosXHmd = v);
+        WireDbl(PosYHmdBox, v => _cfg.OverlayPosYHmd = v);
+        WireDbl(PosZHmdBox, v => _cfg.OverlayPosZHmd = v);
+        WireDbl(PosXLeftBox, v => _cfg.OverlayPosXLeft = v);
+        WireDbl(PosYLeftBox, v => _cfg.OverlayPosYLeft = v);
+        WireDbl(PosZLeftBox, v => _cfg.OverlayPosZLeft = v);
+        WireDbl(PosXRightBox, v => _cfg.OverlayPosXRight = v);
+        WireDbl(PosYRightBox, v => _cfg.OverlayPosYRight = v);
+        WireDbl(PosZRightBox, v => _cfg.OverlayPosZRight = v);
 
         WireKey(GroqKeyBox, v => _cfg.GroqApiKey = v);
         WireKey(GeminiKeyBox, v => _cfg.GeminiApiKey = v);
@@ -578,7 +584,6 @@ public sealed partial class MainPage : Page
             SelectByCode(TargetCombo, _cfg.TargetLanguage);
             RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 2);
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
-            AnchorCombo.SelectedIndex = Math.Clamp(_cfg.OverlayAnchor, 0, 2);
 
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             ShowTranscriptionBox.IsOn = _cfg.FeedShowTranscription;
@@ -590,6 +595,9 @@ public sealed partial class MainPage : Page
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
             SendUserDataBox.IsChecked = _cfg.SendUserData;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
+            HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
+            LeftEnabledBox.IsOn = _cfg.OverlayLeftEnabled;
+            RightEnabledBox.IsOn = _cfg.OverlayRightEnabled;
             ShowOriginalBox.IsOn = _cfg.OverlayShowOriginal;
             ShowOwnMicBox.IsOn = _cfg.FeedShowOwn;
 
@@ -600,9 +608,15 @@ public sealed partial class MainPage : Page
             WidthCmBox.Value = Math.Clamp(_cfg.OverlayWidthCm, 40, 200);
             DisplaySecBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSec, 0, 3600);
             FadeoutSecBox.Value = Math.Clamp(_cfg.OverlayFadeoutDurationSec, 0, 30);
-            PosXBox.Value = Math.Clamp(_cfg.OverlayPosX, -2, 2);
-            PosYBox.Value = Math.Clamp(_cfg.OverlayPosY, -2, 2);
-            PosZBox.Value = Math.Clamp(_cfg.OverlayPosZ, -2, 2);
+            PosXHmdBox.Value = Math.Clamp(_cfg.OverlayPosXHmd, -2, 2);
+            PosYHmdBox.Value = Math.Clamp(_cfg.OverlayPosYHmd, -2, 2);
+            PosZHmdBox.Value = Math.Clamp(_cfg.OverlayPosZHmd, -2, 2);
+            PosXLeftBox.Value = Math.Clamp(_cfg.OverlayPosXLeft, -2, 2);
+            PosYLeftBox.Value = Math.Clamp(_cfg.OverlayPosYLeft, -2, 2);
+            PosZLeftBox.Value = Math.Clamp(_cfg.OverlayPosZLeft, -2, 2);
+            PosXRightBox.Value = Math.Clamp(_cfg.OverlayPosXRight, -2, 2);
+            PosYRightBox.Value = Math.Clamp(_cfg.OverlayPosYRight, -2, 2);
+            PosZRightBox.Value = Math.Clamp(_cfg.OverlayPosZRight, -2, 2);
             GroqKeyBox.Password = _cfg.GroqApiKey;
             GeminiKeyBox.Password = _cfg.GeminiApiKey;
             OpacitySlider.Value = Math.Clamp(_cfg.OverlayOpacity, 10, 100);

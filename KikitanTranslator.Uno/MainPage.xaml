@@ -131,12 +131,178 @@
                             <ToggleSwitch x:Name="TranslateMySpeechBox" Header="Translate my speech" />
                             <ToggleSwitch x:Name="TranslateIncomingBox" Header="Translate incoming speech" />
                             <ToggleSwitch x:Name="TranscriptionOnlyBox" Header="Transcription only (no translation)" />
-                            <ToggleSwitch x:Name="DesktopOverlayBox" Header="Desktop overlay" />
-                            <ToggleSwitch x:Name="ShowOriginalBox" Header="Show original text" />
-                            <ToggleSwitch x:Name="ShowOwnMicBox" Header="Show own mic in feed" />
                         </StackPanel>
                     </Expander>
                     </StackPanel>
+                    </ScrollViewer>
+                </PivotItem>
+                <PivotItem x:Name="OverlayPivotItem" Header="Overlay">
+                    <ScrollViewer x:Name="OverlayScroll" HorizontalAlignment="Stretch"
+                                  HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                <StackPanel Padding="8" Spacing="12">
+                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
+                        <TextBlock x:Name="DesktopSectionHeader" FontWeight="SemiBold" Text="Desktop" />
+                        <ToggleSwitch x:Name="DesktopOverlayBox" Header="Desktop overlay" />
+                    </StackPanel>
+                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
+                        <TextBlock FontWeight="SemiBold" Text="HMD" />
+                        <ToggleSwitch x:Name="HmdEnabledBox" Header="Enabled" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosXHmdLabel" Text="Pos X (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosXHmdBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosYHmdLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosYHmdBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosZHmdLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosZHmdBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
+                        <TextBlock x:Name="LeftSectionHeader" FontWeight="SemiBold" Text="Left hand" />
+                        <ToggleSwitch x:Name="LeftEnabledBox" Header="Enabled" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosXLeftLabel" Text="Pos X (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosXLeftBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosYLeftLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosYLeftBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosZLeftLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosZLeftBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
+                        <TextBlock x:Name="RightSectionHeader" FontWeight="SemiBold" Text="Right hand" />
+                        <ToggleSwitch x:Name="RightEnabledBox" Header="Enabled" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosXRightLabel" Text="Pos X (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosXRightBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosYRightLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosYRightBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosZRightLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="PosZRightBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
+                        <TextBlock x:Name="SharedSectionHeader" FontWeight="SemiBold" Text="Shared" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="MaxEntriesLabel" Text="Max entries:" VerticalAlignment="Center" />
+                            <NumberBox x:Name="MaxEntriesBox" Grid.Column="1" Minimum="1" Maximum="12" SmallChange="1"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="OverlayFontSizeLabel" Text="Font size:" VerticalAlignment="Center" />
+                            <NumberBox x:Name="OverlayFontSizeBox" Grid.Column="1" Minimum="24" Maximum="160" SmallChange="1"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="WidthCmLabel" Text="Width (cm):" VerticalAlignment="Center" />
+                            <NumberBox x:Name="WidthCmBox" Grid.Column="1" Minimum="40" Maximum="200" SmallChange="1"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="OpacityLabel" Text="Opacity %:" VerticalAlignment="Center" />
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="44" />
+                                </Grid.ColumnDefinitions>
+                                <Slider x:Name="OpacitySlider" Minimum="10" Maximum="100" StepFrequency="1" />
+                                <TextBlock x:Name="OpacityValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="100%" />
+                            </Grid>
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="DisplaySecLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <NumberBox x:Name="DisplaySecBox" Grid.Column="1" Minimum="0" Maximum="3600" SmallChange="1"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="FadeoutSecLabel" Text="Fadeout sec:" VerticalAlignment="Center" />
+                            <NumberBox x:Name="FadeoutSecBox" Grid.Column="1" Minimum="0" Maximum="30" SmallChange="1"
+                                       SpinButtonPlacementMode="Inline" />
+                        </Grid>
+                        <ToggleSwitch x:Name="ShowOriginalBox" Header="Show original text" />
+                        <ToggleSwitch x:Name="ShowOwnMicBox" Header="Show own mic in feed" />
+                    </StackPanel>
+                </StackPanel>
                     </ScrollViewer>
                 </PivotItem>
                 <PivotItem x:Name="SettingsPivotItem" Header="Settings">
@@ -208,109 +374,6 @@
                         <CheckBox x:Name="DisableWhenMutedBox" Content="Disable when muted" />
                         <CheckBox x:Name="SendUserDataBox" Content="Send user data (OSC)" />
                         <CheckBox x:Name="SendToChatboxBox" Content="Send to chatbox" />
-                    </StackPanel>
-                </Expander>
-                <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
-                    <Expander.Header>
-                        <TextBlock x:Name="OverlayGroupHeader" FontWeight="SemiBold" Text="Overlay" />
-                    </Expander.Header>
-                    <StackPanel>
-                        <Grid Margin="0,6,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="AnchorLabel" Text="Anchor:" VerticalAlignment="Center" />
-                            <ComboBox x:Name="AnchorCombo" Grid.Column="1" HorizontalAlignment="Stretch"
-                                      DisplayMemberPath="Name" PointerWheelChanged="ComboBox_PointerWheelChanged" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="MaxEntriesLabel" Text="Max entries:" VerticalAlignment="Center" />
-                            <NumberBox x:Name="MaxEntriesBox" Grid.Column="1" Minimum="1" Maximum="12" SmallChange="1"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="OverlayFontSizeLabel" Text="Font size:" VerticalAlignment="Center" />
-                            <NumberBox x:Name="OverlayFontSizeBox" Grid.Column="1" Minimum="24" Maximum="160" SmallChange="1"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="WidthCmLabel" Text="Width (cm):" VerticalAlignment="Center" />
-                            <NumberBox x:Name="WidthCmBox" Grid.Column="1" Minimum="40" Maximum="200" SmallChange="1"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="OpacityLabel" Text="Opacity %:" VerticalAlignment="Center" />
-                            <Grid Grid.Column="1">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="44" />
-                                </Grid.ColumnDefinitions>
-                                <Slider x:Name="OpacitySlider" Minimum="10" Maximum="100" StepFrequency="1" />
-                                <TextBlock x:Name="OpacityValueLabel" Grid.Column="1" VerticalAlignment="Center" Text="100%" />
-                            </Grid>
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="DisplaySecLabel" Text="Display sec (0=always):" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <NumberBox x:Name="DisplaySecBox" Grid.Column="1" Minimum="0" Maximum="3600" SmallChange="1"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="FadeoutSecLabel" Text="Fadeout sec:" VerticalAlignment="Center" />
-                            <NumberBox x:Name="FadeoutSecBox" Grid.Column="1" Minimum="0" Maximum="30" SmallChange="1"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="PosXLabel" Text="Pos X (m):" VerticalAlignment="Center" />
-                            <NumberBox x:Name="PosXBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="PosYLabel" Text="Pos Y (m):" VerticalAlignment="Center" />
-                            <NumberBox x:Name="PosYBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="PosZLabel" Text="Pos Z (m):" VerticalAlignment="Center" />
-                            <NumberBox x:Name="PosZBox" Grid.Column="1" Minimum="-2" Maximum="2" SmallChange="0.05"
-                                       SpinButtonPlacementMode="Inline" />
-                        </Grid>
                     </StackPanel>
                 </Expander>
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">

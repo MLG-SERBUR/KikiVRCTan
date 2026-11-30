@@ -50,7 +50,7 @@ static class Program
         
         var server = new OverlayServer();
 
-        if (Process.GetProcessesByName("vrserver").Length != 0) server.StartOpenVR(new OpenVROverlay());
+        if (Process.GetProcessesByName("vrserver").Length != 0) server.StartOpenVR();
         
         RECT rect;
         if (Screen.PrimaryScreen != null)
