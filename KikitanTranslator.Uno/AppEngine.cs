@@ -32,6 +32,7 @@ public sealed class AppEngine : IDisposable
     private Microphone? _mic;
     private Loopback? _loopback;
     private FeedPipeWriter? _feedWriter;
+    private OverlayCommandReader? _commandReader;
     private OscWatcher? _oscWatcher;
     private Chatbox? _manualChatbox;
 
@@ -86,6 +87,11 @@ public sealed class AppEngine : IDisposable
             Log.Warning(e, "[FORK] Overlay feed pipe unavailable; overlay will not receive the feed");
         }
 
+        // FORK: the desktop overlay window can turn itself off (its X
+        // button); poll the overlay-to-host command channel for that.
+        _commandReader = new OverlayCommandReader();
+        _ = Task.Run(WatchOverlayCommands);
+
         LaunchOverlay();
         WatchMicrophone();
     }
@@ -109,6 +115,34 @@ public sealed class AppEngine : IDisposable
         catch (Exception e)
         {
             Log.Warning(e, "[FORK] Failed to launch overlay process");
+        }
+    }
+
+    // FORK: the desktop overlay window reports its own close back to the
+    // host (there is no other overlay-to-host channel). Applying the
+    // setting here saves it and pushes the update down the feed pipe
+    // like any other config change.
+    private async Task WatchOverlayCommands()
+    {
+        while (!_disposed)
+        {
+            await Task.Delay(500);
+            if (_disposed) break;
+
+            try
+            {
+                var cmd = _commandReader?.Read();
+                if (cmd != null)
+                {
+                    AppConfig.ConfigObject.DesktopOverlayEnabled = cmd.DesktopOverlayEnabled;
+                    Log.Information("[FORK] Overlay command: desktop overlay {Enabled}",
+                        cmd.DesktopOverlayEnabled ? "on" : "off");
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Debug(e, "[FORK] Overlay command tick failed");
+            }
         }
     }
 
@@ -379,6 +413,7 @@ public sealed class AppEngine : IDisposable
         Stop();
         _restartDebounce?.Dispose();
         _feedWriter?.Dispose();
+        _commandReader?.Dispose();
         _oscWatcher?.Dispose();
     }
 

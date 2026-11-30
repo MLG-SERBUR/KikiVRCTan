@@ -9,16 +9,28 @@ public partial class Form1 : Form
     private Bitmap _backBuffer;
     // FORK (feed-overlay): feed frames persist until replaced (no clear timer).
     private bool _feedMode;
+    // FORK: overlay-to-host command channel (the X button turns the
+    // desktop overlay off in the host); null when it could not be created.
+    private OverlayCommandWriter? _commands;
 
     public Form1(Rectangle bounds)
     {
         InitializeComponent();
-        this.FormBorderStyle = FormBorderStyle.None;
+        // FORK: the desktop overlay is a normal window now — movable via
+        // its title bar, minimizable to the taskbar, closeable with X.
+        // (Was borderless fullscreen click-through; nothing could move,
+        // minimize, or close it.)
+        this.FormBorderStyle = FormBorderStyle.Sizable;
+        this.Text = "KikiVRCTan Overlay";
+        this.MaximizeBox = false;
         this.TopMost = true;
         this.BackColor = Color.Lime;
         this.TransparencyKey = Color.Lime;
-        this.ShowInTaskbar = false;
+        this.ShowInTaskbar = true;
         this.Bounds = bounds;
+
+        try { _commands = new OverlayCommandWriter(); }
+        catch (Exception e) { Console.WriteLine($"Overlay command channel unavailable: {e.GetType().Name}"); }
         
         this.DoubleBuffered = true;
         this.SetStyle(
@@ -30,8 +42,32 @@ public partial class Form1 : Form
 
         SetWindowPos(this.Handle, HWND_TOPMOST, 0, 0, 0, 0, TOPMOST_FLAGS);
 
+        // FORK: layered only (for the lime transparency key), not
+        // click-through — the window must take mouse input to be moved.
         int initialStyle = (int)GetWindowLong(this.Handle, GWL_EXSTYLE);
-        SetWindowLong(this.Handle, GWL_EXSTYLE, initialStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+        SetWindowLong(this.Handle, GWL_EXSTYLE, initialStyle | WS_EX_LAYERED);
+    }
+
+    // FORK: resizing re-renders the back buffer at the new size.
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (IsHandleCreated && !IsDisposed) RebuildBackBuffer();
+    }
+
+    // FORK: closing hides the window instead of killing the overlay
+    // process (the VR overlay lives in the same process) and tells the
+    // host to turn the desktop overlay off.
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            try { _commands?.WriteDesktopOverlayEnabled(false); } catch { }
+            Console.WriteLine("Desktop overlay closed; host notified.");
+        }
+        base.OnFormClosing(e);
     }
     
     protected override void OnPaintBackground(PaintEventArgs e) { }
@@ -108,7 +144,13 @@ public partial class Form1 : Form
         var old = Interlocked.Exchange(ref img, newImg);
         old?.Dispose();
 
-        Invoke(RebuildBackBuffer);
+        // FORK: re-show the window when the host turns the overlay back
+        // on after the user closed (hid) it.
+        Invoke(() =>
+        {
+            if (!Visible) Show();
+            RebuildBackBuffer();
+        });
 
         if (displayDurationSec > 0)
         {
@@ -138,7 +180,6 @@ public partial class Form1 : Form
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_LAYERED = 0x80000;
-    private const int WS_EX_TRANSPARENT = 0x20;
 
     private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
     private const UInt32 SWP_NOSIZE = 0x0001;

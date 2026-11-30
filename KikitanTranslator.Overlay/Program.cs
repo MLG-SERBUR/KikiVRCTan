@@ -55,10 +55,14 @@ static class Program
         RECT rect;
         if (Screen.PrimaryScreen != null)
         {
-            Rectangle bounds = Screen.PrimaryScreen.Bounds;
+            // FORK: the desktop overlay is a normal window now, not
+            // fullscreen: 1280x720 centered on the primary monitor.
+            const int w = 1280, h = 720;
+            var screen = Screen.PrimaryScreen.Bounds;
+            Rectangle bounds = new((screen.Width - w) / 2, (screen.Height - h) / 2, w, h);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            
+
             var form = new Form1(bounds);
             server.StartForm(form);
             
