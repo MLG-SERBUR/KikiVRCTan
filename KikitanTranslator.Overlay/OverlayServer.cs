@@ -309,7 +309,7 @@ public class OverlayServer
             }
             else
             {
-                _form.ClearImage();
+                _form.DisableDesktopOverlay();
             }
         }
         if (_openvroverlay != null)

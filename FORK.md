@@ -142,16 +142,14 @@ heap, working set, private bytes) from the same benchmark work.
   loop moved to a background thread so the desktop form runs alongside it.
 - `Form1.cs` — desktop overlay is a normal window now (title bar, taskbar
   entry, 1280x720 centered): movable, minimizable, resizable, closeable.
-  Closing hides it instead of killing the process (the VR overlay lives
-  in the same process) and reports back over a new `kikitan-overlay-cmd`
-  MMF (`OverlayCommand.cs` / `OverlayCommandReader.cs`, same JSON-over-MMF
-  pattern as the feed pipe); the host's `AppEngine` polls it and turns
-  `DesktopOverlayEnabled` off, which saves + pushes like any config
-  change, and the Main page toggle follows via `AppConfig.OnUpdate`.
-  Re-enabling the toggle re-shows the window on the next feed frame.
+  Closing just hides it (the VR overlay lives in the same process, so the
+  process must stay up); the setting stays on in the host and feed frames
+  will not pop it back open until the desktop overlay is toggled off and
+  on again. The window starts hidden and appears on the first feed frame,
+  so no empty titled window sits on the desktop when the overlay is off.
   (Was borderless fullscreen click-through; nothing could move, minimize,
-  or close it. An overlay-side `config.json` write cannot work — the host
-  saves on every change and never re-reads.)
+  or close it. Deliberately no overlay-to-host channel: close does not
+  touch the setting.)
 
 `sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
 `KikiVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not

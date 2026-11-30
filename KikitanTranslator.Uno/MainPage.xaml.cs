@@ -713,14 +713,6 @@ public sealed partial class MainPage : Page
         });
         _updater.UpdateReady += () => DispatcherQueue.TryEnqueue(() =>
             UpdateButton.Visibility = Visibility.Visible);
-        // FORK: the desktop overlay can turn itself off (its window's X
-        // button sends a command back to the host); reflect that in the
-        // toggle. Setting IsOn to the current value is a no-op via the
-        // config setter's guard, so this is safe on every config change.
-        AppConfig.OnUpdate += () => DispatcherQueue.TryEnqueue(() =>
-        {
-            if (!_loading) DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
-        });
         _ = Task.Run(() => _updater.CheckAsync());
     }
 

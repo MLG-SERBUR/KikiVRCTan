@@ -9,9 +9,13 @@ public partial class Form1 : Form
     private Bitmap _backBuffer;
     // FORK (feed-overlay): feed frames persist until replaced (no clear timer).
     private bool _feedMode;
-    // FORK: overlay-to-host command channel (the X button turns the
-    // desktop overlay off in the host); null when it could not be created.
-    private OverlayCommandWriter? _commands;
+    // FORK: the user closed (hid) the window; feed frames must not pop
+    // it back open until the desktop overlay is toggled off and on again.
+    private bool _hiddenByUser;
+    // FORK: the window starts hidden; the first feed frame shows it.
+    // (Otherwise an empty titled window sits on the desktop when the
+    // desktop overlay is off or has no feed yet.)
+    private bool _allowVisible;
 
     public Form1(Rectangle bounds)
     {
@@ -28,9 +32,6 @@ public partial class Form1 : Form
         this.TransparencyKey = Color.Lime;
         this.ShowInTaskbar = true;
         this.Bounds = bounds;
-
-        try { _commands = new OverlayCommandWriter(); }
-        catch (Exception e) { Console.WriteLine($"Overlay command channel unavailable: {e.GetType().Name}"); }
         
         this.DoubleBuffered = true;
         this.SetStyle(
@@ -48,6 +49,13 @@ public partial class Form1 : Form
         SetWindowLong(this.Handle, GWL_EXSTYLE, initialStyle | WS_EX_LAYERED);
     }
 
+    // FORK: start hidden (see _allowVisible); Application.Run would
+    // otherwise show an empty window before the first feed frame.
+    protected override void SetVisibleCore(bool value)
+    {
+        base.SetVisibleCore(_allowVisible && value);
+    }
+
     // FORK: resizing re-renders the back buffer at the new size.
     protected override void OnResize(EventArgs e)
     {
@@ -55,17 +63,18 @@ public partial class Form1 : Form
         if (IsHandleCreated && !IsDisposed) RebuildBackBuffer();
     }
 
-    // FORK: closing hides the window instead of killing the overlay
-    // process (the VR overlay lives in the same process) and tells the
-    // host to turn the desktop overlay off.
+    // FORK: closing just hides the window (the VR overlay lives in the
+    // same process, so the process must stay up). No message goes to the
+    // host — the setting stays on; feed frames will not re-show it until
+    // the desktop overlay is toggled off and on again.
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
+            _hiddenByUser = true;
             Hide();
-            try { _commands?.WriteDesktopOverlayEnabled(false); } catch { }
-            Console.WriteLine("Desktop overlay closed; host notified.");
+            Console.WriteLine("Desktop overlay closed (hidden).");
         }
         base.OnFormClosing(e);
     }
@@ -144,11 +153,12 @@ public partial class Form1 : Form
         var old = Interlocked.Exchange(ref img, newImg);
         old?.Dispose();
 
-        // FORK: re-show the window when the host turns the overlay back
-        // on after the user closed (hid) it.
+        // FORK: show the window on the first frame, unless the user
+        // closed (hid) it — then the frame just updates invisibly.
         Invoke(() =>
         {
-            if (!Visible) Show();
+            _allowVisible = true;
+            if (!Visible && !_hiddenByUser) Show();
             RebuildBackBuffer();
         });
 
@@ -176,6 +186,22 @@ public partial class Form1 : Form
         cleared?.Dispose();
 
         Invoke(RebuildBackBuffer);
+    }
+
+    // FORK: the host turned the desktop overlay off. Hide the window and
+    // forget a user close, so turning it back on re-shows it. (The
+    // duration-expiry path uses ClearImage instead, which leaves the
+    // closed state alone.)
+    public void DisableDesktopOverlay()
+    {
+        // Called from the feed-reader thread; marshal to the UI thread.
+        Invoke(() =>
+        {
+            _allowVisible = false;
+            _hiddenByUser = false;
+            Hide();
+            ClearImage();
+        });
     }
 
     private const int GWL_EXSTYLE = -20;
