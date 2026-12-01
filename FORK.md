@@ -66,7 +66,7 @@ heap, working set, private bytes) from the same benchmark work.
   One scrolling page of VRCT-style collapsible sections instead of tabs,
   split into three views in the same window: Main (Control, Send text,
   Languages — all start expanded), Overlay (Desktop, HMD, Left hand, Right
-  hand, Shared — each a collapsed Expander), and Settings (Voice, VRChat, API keys, Display — all start
+  hand, — each a collapsed Expander), and Settings (Voice, VRChat, API keys, Display — all start
   collapsed), switched by a WinUI Pivot at
   the top of the left column (the Windows Phone metro pivot; each PivotItem
   holds its view's ScrollViewer, so no code reacts to the switch). Control holds Start/Stop
@@ -78,10 +78,16 @@ heap, working set, private bytes) from the same benchmark work.
   transcription-only toggle: "Transcription only" is a target language
   instead, first in the To dropdown and last among the quick buttons;
   picking it sets `SpeechToTextOnly`, and the real target language is
-  kept so the recognizers always have a language. The Overlay pivot holds one section per overlay: Desktop
-  (enable toggle), HMD / Left hand / Right hand (each an enable toggle
-  plus its own position X/Y/Z), and Shared (max entries, font size, width,
-  opacity, display sec, fadeout sec, show original transcription). Every
+  kept so the recognizers always have a language. The Overlay pivot holds one section per overlay, each with its own
+  render/display settings — there are no shared settings. Desktop: enable
+  toggle, max entries, font size, display sec, show original
+  transcription. HMD / Left hand / Right hand: enable toggle, position
+  X/Y/Z, plus max entries, font size, width, opacity, display sec,
+  fadeout sec, show original transcription. The desktop anchor ignores
+  width/opacity/fadeout (its window is screen-sized and hides without
+  fading), so it shows no rows for them. Each target renders its own
+  frame from its own settings (font / max entries / show original), so
+  two anchors can show different sizes of the same feed. Every
   toggle sits on the right of its label (label wraps if the row is too
   narrow). The VRChat checkboxes stay checkboxes in Settings. API keys are
   plain text boxes, not password fields, so keys can be seen and pasted.
@@ -131,43 +137,53 @@ heap, working set, private bytes) from the same benchmark work.
 
 **`KikitanTranslator.Base`** — one additive edit, marked `// FORK`:
 
-- `Utility/AppConfig.cs`: overlay/feed settings
-  (`overlay_max_entries`, `overlay_font_size`, `overlay_opacity`,
+- `Utility/AppConfig.cs`: overlay/feed settings — per anchor
+  (`overlay_max_entries/font_size/opacity/width_cm/show_original/display_duration_sec/fadeout_duration_sec`
+  each suffixed `_desktop` / `_hmd` / `_left` / `_right`),
   `overlay_hmd_enabled` / `overlay_left_enabled` / `overlay_right_enabled`,
-  `overlay_width_cm`,
-  `overlay_show_original`, `overlay_display_duration_sec`,
-  `overlay_fadeout_duration_sec`, `overlay_pos_x/y/z_hmd/left/right`,
+  `overlay_pos_x/y/z_hmd/left/right`,
   `desktop_overlay_enabled`) plus Uno-only UI settings
   (`ui_scale`: window/control scale percent, applied live with no restart;
   `log_font_size`; `log_max_entries`: how many entries the app log keeps,
   10–1000, default 200). `TranscriptionOnlyTarget` ("transcription") is the
   code for the transcription-only target. Unknown to upstream builds, which ignore extra
-  JSON members. One-time migration on load: a config with the old single
+  JSON members. One-time migrations on load: a config with the old single
   `overlay_anchor` + `overlay_pos_x/y/z` (and no per-anchor keys) enables
   that anchor and copies its position to all three anchors, so nothing
-  moves; the old keys are dropped on the next save. `feed_show_own` is
+  moves; and a config with the old shared render/display settings
+  (`overlay_max_entries`, `overlay_font_size`, `overlay_opacity`,
+  `overlay_width_cm`, `overlay_display_duration_sec`,
+  `overlay_fadeout_duration_sec`, `overlay_show_original`) copies them to
+  all four anchors, so nothing changes visually. The old keys are dropped
+  on the next save. `feed_show_own` is
   gone — own mic is always in the feed.
 
 **`KikitanTranslator.Overlay`** — additive + small marked edits:
 
 - `FeedPipe.cs` (new) — JSON DTOs + tolerant `FeedPipeReader`
-  (returns null when the pipe is absent).
+  (returns null when the pipe is absent). The config carries one
+  `FeedPipeAnchorConfig` per overlay (`desktop` / `hmd` / `left` /
+  `right`: font size, max entries, width, opacity, display sec, fadeout
+  sec, show original); positions and enable flags stay flat.
 - `FeedRenderer.cs` (new) — SkiaSharp multi-line feed renderer, extracted
   from `OverlayServer` so it can be tested in isolation (`tests/FeedTests`).
-  Font size is fixed from config; **the box grows with content** (up to a cap,
+  Font size / max entries / show-original come from the anchor being
+  rendered; **the box grows with content** (up to a cap,
   oldest lines trimmed) instead of shrinking text. Desktop entries render
   light-blue, mic entries white; overlay messages carry no timestamp
   (the log feed still shows them). An empty feed renders fully transparent —
   no "Waiting for speech…" placeholder.
-- `OverlayServer.cs` — `StartFeedReader` poll loop; `SendFeed` routes rendered
-  feed frames to the desktop form / VR overlays. One `OpenVROverlay`
+- `OverlayServer.cs` — `StartFeedReader` poll loop; `SendFeed` renders one
+  frame per enabled target from that target's own settings and routes it
+  to the desktop form / VR overlays. One `OpenVROverlay`
   instance per enabled anchor (created lazily, hidden — never destroyed —
-  when its anchor is turned off); all enabled anchors get the same frame.
+  when its anchor is turned off); each anchor's frame is its own render.
 - `OpenVROverlay.cs` — one instance per anchor (HMD / left hand / right
   hand, each with its own overlay key), anchor presets with HMD
   fallback when a controller isn't tracked, per-anchor position offsets,
   display duration + fadeout, persistent feed display, per-tick transform
-  updates for hand tracking, width/opacity from config. Legacy timed
+  updates for hand tracking, width/opacity from its own anchor config
+  (passed per frame with its position). Legacy timed
   single-message path preserved.
 - `Form1.cs` — `SetFeedImage` (persistent, optional display duration) /
   `ClearImage`; feed drawn larger than legacy messages.

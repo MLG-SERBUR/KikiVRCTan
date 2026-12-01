@@ -22,11 +22,13 @@ public class OpenVROverlay : Application
     private readonly int _anchor;
     private readonly object _feedLock = new();
     private MemoryStream? _pendingFeed;
-    private FeedPipeConfig? _pendingFeedConfig;
+    private FeedPipeAnchorConfig? _pendingFeedConfig;
+    private (double X, double Y, double Z) _pendingFeedPosition;
     private DateTime _legacyHideAt = DateTime.MinValue;
     private bool _feedActive;
     // FORK (feed-overlay): VRCT-like display duration + fadeout.
-    private FeedPipeConfig? _feedConfig;
+    private FeedPipeAnchorConfig? _feedConfig;
+    private (double X, double Y, double Z) _feedPosition;
     private DateTime _feedHideAt = DateTime.MaxValue;
     private float _baseAlpha = 0.85f;
 
@@ -57,13 +59,14 @@ public class OpenVROverlay : Application
     /// FORK (feed-overlay): queue a freshly rendered feed frame. Displayed
     /// persistently (no auto-hide); replaces any previous feed frame.
     /// </summary>
-    public void ShowFeed(MemoryStream png, FeedPipeConfig config)
+    public void ShowFeed(MemoryStream png, FeedPipeAnchorConfig anchor, (double X, double Y, double Z) position)
     {
         lock (_feedLock)
         {
             _pendingFeed?.Dispose();
             _pendingFeed = png;
-            _pendingFeedConfig = config;
+            _pendingFeedConfig = anchor;
+            _pendingFeedPosition = position;
         }
     }
 
@@ -78,6 +81,7 @@ public class OpenVROverlay : Application
             _pendingFeed?.Dispose();
             _pendingFeed = null;
             _pendingFeedConfig = null;
+            _pendingFeedPosition = default;
         }
         _feedActive = false;
         overlay.Hide();
@@ -117,7 +121,7 @@ public class OpenVROverlay : Application
         // relative to its anchor.
         if (_feedConfig != null)
         {
-            var (px, py, pz) = _feedConfig.PositionFor(_anchor);
+            var (px, py, pz) = _feedPosition;
             x += (float)px;
             y += (float)py;
             z += (float)pz;
@@ -156,13 +160,16 @@ public class OpenVROverlay : Application
             UpdateOverlayTransforms();
 
             MemoryStream? feed = null;
-            FeedPipeConfig? feedConfig = null;
+            FeedPipeAnchorConfig? feedConfig = null;
+            (double X, double Y, double Z) feedPosition = default;
             lock (_feedLock)
             {
                 feed = _pendingFeed;
                 _pendingFeed = null;
                 feedConfig = _pendingFeedConfig;
                 _pendingFeedConfig = null;
+                feedPosition = _pendingFeedPosition;
+                _pendingFeedPosition = default;
             }
 
             if (feed != null)
@@ -178,6 +185,7 @@ public class OpenVROverlay : Application
                         overlay.WidthInMeters = Math.Clamp(feedConfig.WidthCm / 100f, 0.2f, 3f);
                         _baseAlpha = Math.Clamp(feedConfig.Opacity / 100f, 0.1f, 1f);
                         _feedConfig = feedConfig;
+                        _feedPosition = feedPosition;
                         // FORK (feed-overlay): VRCT-like display duration (0 = always).
                         _feedHideAt = feedConfig.DisplayDurationSec > 0
                             ? DateTime.Now.AddSeconds(feedConfig.DisplayDurationSec)

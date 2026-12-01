@@ -131,13 +131,15 @@ internal static class FeedRenderer
         Flush();
         return lines;
     }
-    internal static byte[] DrawFeedOnCanvas(FeedPipeState state)
+    // FORK: renders one anchor's frame — font/max-entries/show-original
+    // come from that anchor's settings, timestamps stay shared.
+    internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render)
     {
         const int canvasWidth = 2000;
         const int maxCanvasHeight = 1500;
         const int padding = 70;
 
-        float fontSize = Math.Clamp(state.Config.FontSize, 24, 160);
+        float fontSize = Math.Clamp(render.FontSize, 24, 160);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
         float maxTextWidth = canvasWidth - padding * 2f;
@@ -146,13 +148,13 @@ internal static class FeedRenderer
         var tsPaint = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99), IsAntialias = true };
 
         var lines = new List<FeedLine>();
-        var entries = state.Entries.TakeLast(Math.Max(1, state.Config.MaxEntries)).ToList();
+        var entries = state.Entries.TakeLast(Math.Max(1, render.MaxEntries)).ToList();
         foreach (var e in entries)
         {
             var ts = state.Config.ShowTimestamps ? $"[{e.Timestamp:HH:mm:ss}] " : "";
             var color = e.FromDesktop ? new SKColor(0x9E, 0xCB, 0xFF) : SKColors.White;
             // FORK: transcription and translation on separate lines.
-            bool showOrig = state.Config.ShowOriginal || e.Translation.Length == 0;
+            bool showOrig = render.ShowOriginal || e.Translation.Length == 0;
 
             bool firstLine = true;
             if (showOrig && e.Original.Trim().Length > 0)

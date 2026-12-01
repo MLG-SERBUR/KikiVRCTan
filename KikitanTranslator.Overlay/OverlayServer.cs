@@ -303,19 +303,20 @@ public class OverlayServer
     }
 
     // FORK (feed-overlay): routes rendered feed frames (see FeedRenderer) to the
-    // desktop form / VR overlay.
+    // desktop form / VR overlay. Each target renders its own frame from its
+    // own settings (font / max entries / show-original differ per anchor),
+    // so a frame is rendered once per enabled target, not once total.
 
     private void SendFeed(FeedPipeState state)
     {
-        var png = FeedRenderer.DrawFeedOnCanvas(state);
-        // FORK: desktop and VR run side by side now; feed both, not either/or.
         if (_desktop && _form != null)
         {
             if (state.Config.DesktopOverlay)
             {
+                var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop);
                 using var ms = new MemoryStream(png);
                 using var image = Image.FromStream(ms);
-                _form.SetFeedImage(new Bitmap(image), state.Config.DisplayDurationSec);
+                _form.SetFeedImage(new Bitmap(image), state.Config.Desktop.DisplayDurationSec);
             }
             else
             {
@@ -331,7 +332,9 @@ public class OverlayServer
                 if (state.Config.IsEnabled(anchor))
                 {
                     _vrOverlays[anchor] ??= CreateVrOverlay(anchor);
-                    _vrOverlays[anchor]!.ShowFeed(new MemoryStream(png), state.Config);
+                    var cfg = state.Config.ForAnchor(anchor);
+                    var png = FeedRenderer.DrawFeedOnCanvas(state, cfg);
+                    _vrOverlays[anchor]!.ShowFeed(new MemoryStream(png), cfg, state.Config.PositionFor(anchor));
                 }
                 else
                 {

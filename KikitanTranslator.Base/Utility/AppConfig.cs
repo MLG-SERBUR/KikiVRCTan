@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -337,49 +337,196 @@ public class ConfigObject : INotifyPropertyChanged
 
     // FORK (feed-overlay): overlay/feed settings. Additive only; unknown to
     // upstream builds, which ignore extra JSON members on load.
-    [JsonProperty("overlay_max_entries")] private int _overlayMaxEntries = 6;
+    // FORK: per-anchor (was a single shared overlay_max_entries).
+    [JsonProperty("overlay_max_entries_desktop")] private int _overlayMaxEntriesDesktop = 6;
 
     [JsonIgnore]
-    public int OverlayMaxEntries
+    public int OverlayMaxEntriesDesktop
     {
-        get => _overlayMaxEntries;
+        get => _overlayMaxEntriesDesktop;
         set
         {
-            if (_overlayMaxEntries != value)
+            if (_overlayMaxEntriesDesktop != value)
             {
-                _overlayMaxEntries = value;
+                _overlayMaxEntriesDesktop = value;
                 OnPropertyChanged();
             }
         }
     }
 
-    [JsonProperty("overlay_font_size")] private int _overlayFontSize = 64;
+    [JsonProperty("overlay_max_entries_hmd")] private int _overlayMaxEntriesHmd = 6;
 
     [JsonIgnore]
-    public int OverlayFontSize
+    public int OverlayMaxEntriesHmd
     {
-        get => _overlayFontSize;
+        get => _overlayMaxEntriesHmd;
         set
         {
-            if (_overlayFontSize != value)
+            if (_overlayMaxEntriesHmd != value)
             {
-                _overlayFontSize = value;
+                _overlayMaxEntriesHmd = value;
                 OnPropertyChanged();
             }
         }
     }
 
-    [JsonProperty("overlay_opacity")] private int _overlayOpacity = 85;
+    [JsonProperty("overlay_max_entries_left")] private int _overlayMaxEntriesLeft = 6;
 
     [JsonIgnore]
-    public int OverlayOpacity
+    public int OverlayMaxEntriesLeft
     {
-        get => _overlayOpacity;
+        get => _overlayMaxEntriesLeft;
         set
         {
-            if (_overlayOpacity != value)
+            if (_overlayMaxEntriesLeft != value)
             {
-                _overlayOpacity = value;
+                _overlayMaxEntriesLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_max_entries_right")] private int _overlayMaxEntriesRight = 6;
+
+    [JsonIgnore]
+    public int OverlayMaxEntriesRight
+    {
+        get => _overlayMaxEntriesRight;
+        set
+        {
+            if (_overlayMaxEntriesRight != value)
+            {
+                _overlayMaxEntriesRight = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    // FORK: per-anchor (was a single shared overlay_font_size).
+    [JsonProperty("overlay_font_size_desktop")] private int _overlayFontSizeDesktop = 64;
+
+    [JsonIgnore]
+    public int OverlayFontSizeDesktop
+    {
+        get => _overlayFontSizeDesktop;
+        set
+        {
+            if (_overlayFontSizeDesktop != value)
+            {
+                _overlayFontSizeDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_font_size_hmd")] private int _overlayFontSizeHmd = 64;
+
+    [JsonIgnore]
+    public int OverlayFontSizeHmd
+    {
+        get => _overlayFontSizeHmd;
+        set
+        {
+            if (_overlayFontSizeHmd != value)
+            {
+                _overlayFontSizeHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_font_size_left")] private int _overlayFontSizeLeft = 64;
+
+    [JsonIgnore]
+    public int OverlayFontSizeLeft
+    {
+        get => _overlayFontSizeLeft;
+        set
+        {
+            if (_overlayFontSizeLeft != value)
+            {
+                _overlayFontSizeLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_font_size_right")] private int _overlayFontSizeRight = 64;
+
+    [JsonIgnore]
+    public int OverlayFontSizeRight
+    {
+        get => _overlayFontSizeRight;
+        set
+        {
+            if (_overlayFontSizeRight != value)
+            {
+                _overlayFontSizeRight = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    // FORK: per-anchor (was a single shared overlay_opacity).
+    [JsonProperty("overlay_opacity_desktop")] private int _overlayOpacityDesktop = 85;
+
+    [JsonIgnore]
+    public int OverlayOpacityDesktop
+    {
+        get => _overlayOpacityDesktop;
+        set
+        {
+            if (_overlayOpacityDesktop != value)
+            {
+                _overlayOpacityDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_opacity_hmd")] private int _overlayOpacityHmd = 85;
+
+    [JsonIgnore]
+    public int OverlayOpacityHmd
+    {
+        get => _overlayOpacityHmd;
+        set
+        {
+            if (_overlayOpacityHmd != value)
+            {
+                _overlayOpacityHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_opacity_left")] private int _overlayOpacityLeft = 85;
+
+    [JsonIgnore]
+    public int OverlayOpacityLeft
+    {
+        get => _overlayOpacityLeft;
+        set
+        {
+            if (_overlayOpacityLeft != value)
+            {
+                _overlayOpacityLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_opacity_right")] private int _overlayOpacityRight = 85;
+
+    [JsonIgnore]
+    public int OverlayOpacityRight
+    {
+        get => _overlayOpacityRight;
+        set
+        {
+            if (_overlayOpacityRight != value)
+            {
+                _overlayOpacityRight = value;
                 OnPropertyChanged();
             }
         }
@@ -436,17 +583,66 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_width_cm")] private int _overlayWidthCm = 90;
+    // FORK: per-anchor (was a single shared overlay_width_cm).
+    [JsonProperty("overlay_width_cm_desktop")] private int _overlayWidthCmDesktop = 90;
 
     [JsonIgnore]
-    public int OverlayWidthCm
+    public int OverlayWidthCmDesktop
     {
-        get => _overlayWidthCm;
+        get => _overlayWidthCmDesktop;
         set
         {
-            if (_overlayWidthCm != value)
+            if (_overlayWidthCmDesktop != value)
             {
-                _overlayWidthCm = value;
+                _overlayWidthCmDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_width_cm_hmd")] private int _overlayWidthCmHmd = 90;
+
+    [JsonIgnore]
+    public int OverlayWidthCmHmd
+    {
+        get => _overlayWidthCmHmd;
+        set
+        {
+            if (_overlayWidthCmHmd != value)
+            {
+                _overlayWidthCmHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_width_cm_left")] private int _overlayWidthCmLeft = 90;
+
+    [JsonIgnore]
+    public int OverlayWidthCmLeft
+    {
+        get => _overlayWidthCmLeft;
+        set
+        {
+            if (_overlayWidthCmLeft != value)
+            {
+                _overlayWidthCmLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_width_cm_right")] private int _overlayWidthCmRight = 90;
+
+    [JsonIgnore]
+    public int OverlayWidthCmRight
+    {
+        get => _overlayWidthCmRight;
+        set
+        {
+            if (_overlayWidthCmRight != value)
+            {
+                _overlayWidthCmRight = value;
                 OnPropertyChanged();
             }
         }
@@ -468,35 +664,134 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // Seconds the overlay stays visible after the last update; 0 = always show.
-    [JsonProperty("overlay_display_duration_sec")] private int _overlayDisplayDurationSec = 0;
+    // Seconds each overlay stays visible after the last update; 0 = always show.
+    // FORK: per-anchor (was a single shared overlay_display_duration_sec).
+    [JsonProperty("overlay_display_duration_sec_desktop")] private int _overlayDisplayDurationSecDesktop = 0;
 
     [JsonIgnore]
-    public int OverlayDisplayDurationSec
+    public int OverlayDisplayDurationSecDesktop
     {
-        get => _overlayDisplayDurationSec;
+        get => _overlayDisplayDurationSecDesktop;
         set
         {
-            if (_overlayDisplayDurationSec != value)
+            if (_overlayDisplayDurationSecDesktop != value)
             {
-                _overlayDisplayDurationSec = value;
+                _overlayDisplayDurationSecDesktop = value;
                 OnPropertyChanged();
             }
         }
     }
 
-    // VR overlay fade-out length in seconds once the display duration elapses.
-    [JsonProperty("overlay_fadeout_duration_sec")] private int _overlayFadeoutDurationSec = 2;
+    [JsonProperty("overlay_display_duration_sec_hmd")] private int _overlayDisplayDurationSecHmd = 0;
 
     [JsonIgnore]
-    public int OverlayFadeoutDurationSec
+    public int OverlayDisplayDurationSecHmd
     {
-        get => _overlayFadeoutDurationSec;
+        get => _overlayDisplayDurationSecHmd;
         set
         {
-            if (_overlayFadeoutDurationSec != value)
+            if (_overlayDisplayDurationSecHmd != value)
             {
-                _overlayFadeoutDurationSec = value;
+                _overlayDisplayDurationSecHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_display_duration_sec_left")] private int _overlayDisplayDurationSecLeft = 0;
+
+    [JsonIgnore]
+    public int OverlayDisplayDurationSecLeft
+    {
+        get => _overlayDisplayDurationSecLeft;
+        set
+        {
+            if (_overlayDisplayDurationSecLeft != value)
+            {
+                _overlayDisplayDurationSecLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_display_duration_sec_right")] private int _overlayDisplayDurationSecRight = 0;
+
+    [JsonIgnore]
+    public int OverlayDisplayDurationSecRight
+    {
+        get => _overlayDisplayDurationSecRight;
+        set
+        {
+            if (_overlayDisplayDurationSecRight != value)
+            {
+                _overlayDisplayDurationSecRight = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    // VR overlay fade-out length in seconds once the display duration elapses
+    // (the desktop anchor ignores it).
+    // FORK: per-anchor (was a single shared overlay_fadeout_duration_sec).
+    [JsonProperty("overlay_fadeout_duration_sec_desktop")] private int _overlayFadeoutDurationSecDesktop = 2;
+
+    [JsonIgnore]
+    public int OverlayFadeoutDurationSecDesktop
+    {
+        get => _overlayFadeoutDurationSecDesktop;
+        set
+        {
+            if (_overlayFadeoutDurationSecDesktop != value)
+            {
+                _overlayFadeoutDurationSecDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_fadeout_duration_sec_hmd")] private int _overlayFadeoutDurationSecHmd = 2;
+
+    [JsonIgnore]
+    public int OverlayFadeoutDurationSecHmd
+    {
+        get => _overlayFadeoutDurationSecHmd;
+        set
+        {
+            if (_overlayFadeoutDurationSecHmd != value)
+            {
+                _overlayFadeoutDurationSecHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_fadeout_duration_sec_left")] private int _overlayFadeoutDurationSecLeft = 2;
+
+    [JsonIgnore]
+    public int OverlayFadeoutDurationSecLeft
+    {
+        get => _overlayFadeoutDurationSecLeft;
+        set
+        {
+            if (_overlayFadeoutDurationSecLeft != value)
+            {
+                _overlayFadeoutDurationSecLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_fadeout_duration_sec_right")] private int _overlayFadeoutDurationSecRight = 2;
+
+    [JsonIgnore]
+    public int OverlayFadeoutDurationSecRight
+    {
+        get => _overlayFadeoutDurationSecRight;
+        set
+        {
+            if (_overlayFadeoutDurationSecRight != value)
+            {
+                _overlayFadeoutDurationSecRight = value;
                 OnPropertyChanged();
             }
         }
@@ -648,17 +943,66 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    [JsonProperty("overlay_show_original")] private bool _overlayShowOriginal = true;
+    // FORK: per-anchor (was a single shared overlay_show_original).
+    [JsonProperty("overlay_show_original_desktop")] private bool _overlayShowOriginalDesktop = true;
 
     [JsonIgnore]
-    public bool OverlayShowOriginal
+    public bool OverlayShowOriginalDesktop
     {
-        get => _overlayShowOriginal;
+        get => _overlayShowOriginalDesktop;
         set
         {
-            if (_overlayShowOriginal != value)
+            if (_overlayShowOriginalDesktop != value)
             {
-                _overlayShowOriginal = value;
+                _overlayShowOriginalDesktop = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_show_original_hmd")] private bool _overlayShowOriginalHmd = true;
+
+    [JsonIgnore]
+    public bool OverlayShowOriginalHmd
+    {
+        get => _overlayShowOriginalHmd;
+        set
+        {
+            if (_overlayShowOriginalHmd != value)
+            {
+                _overlayShowOriginalHmd = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_show_original_left")] private bool _overlayShowOriginalLeft = true;
+
+    [JsonIgnore]
+    public bool OverlayShowOriginalLeft
+    {
+        get => _overlayShowOriginalLeft;
+        set
+        {
+            if (_overlayShowOriginalLeft != value)
+            {
+                _overlayShowOriginalLeft = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    [JsonProperty("overlay_show_original_right")] private bool _overlayShowOriginalRight = true;
+
+    [JsonIgnore]
+    public bool OverlayShowOriginalRight
+    {
+        get => _overlayShowOriginalRight;
+        set
+        {
+            if (_overlayShowOriginalRight != value)
+            {
+                _overlayShowOriginalRight = value;
                 OnPropertyChanged();
             }
         }
@@ -860,6 +1204,7 @@ public static class AppConfig
             // settings (runs before PropertyChanged is attached, so it
             // does not trigger a save; the next save persists it).
             MigrateOverlayAnchors(cfg, text);
+            MigrateOverlaySharedSettings(cfg, text);
             ConfigObject.PropertyChanged += OnConfigPropertyChanged;
             _currentConfigPath = configPath;
             
@@ -902,6 +1247,32 @@ public static class AppConfig
         catch (Exception e)
         {
             Log.Warning(e, "[FORK] Overlay anchor migration failed; keeping defaults");
+        }
+    }
+
+    // FORK: per-anchor render/display settings. Copies the old shared
+    // values to all four anchors on first load; the shared keys are then
+    // ignored and drop from the file on the next save.
+    private static void MigrateOverlaySharedSettings(ConfigObject cfg, string text)
+    {
+        try
+        {
+            var raw = JObject.Parse(text);
+            if (raw["overlay_font_size_desktop"] != null || raw["overlay_font_size"] == null) return;
+
+            cfg.OverlayMaxEntriesDesktop = cfg.OverlayMaxEntriesHmd = cfg.OverlayMaxEntriesLeft = cfg.OverlayMaxEntriesRight = (int?)raw["overlay_max_entries"] ?? 6;
+            cfg.OverlayFontSizeDesktop = cfg.OverlayFontSizeHmd = cfg.OverlayFontSizeLeft = cfg.OverlayFontSizeRight = (int?)raw["overlay_font_size"] ?? 64;
+            cfg.OverlayOpacityDesktop = cfg.OverlayOpacityHmd = cfg.OverlayOpacityLeft = cfg.OverlayOpacityRight = (int?)raw["overlay_opacity"] ?? 85;
+            cfg.OverlayWidthCmDesktop = cfg.OverlayWidthCmHmd = cfg.OverlayWidthCmLeft = cfg.OverlayWidthCmRight = (int?)raw["overlay_width_cm"] ?? 90;
+            cfg.OverlayDisplayDurationSecDesktop = cfg.OverlayDisplayDurationSecHmd = cfg.OverlayDisplayDurationSecLeft = cfg.OverlayDisplayDurationSecRight = (int?)raw["overlay_display_duration_sec"] ?? 0;
+            cfg.OverlayFadeoutDurationSecDesktop = cfg.OverlayFadeoutDurationSecHmd = cfg.OverlayFadeoutDurationSecLeft = cfg.OverlayFadeoutDurationSecRight = (int?)raw["overlay_fadeout_duration_sec"] ?? 2;
+            cfg.OverlayShowOriginalDesktop = cfg.OverlayShowOriginalHmd = cfg.OverlayShowOriginalLeft = cfg.OverlayShowOriginalRight = (bool?)raw["overlay_show_original"] ?? true;
+
+            Log.Information("[FORK] Migrated shared overlay settings to per-anchor settings");
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "[FORK] Overlay shared-settings migration failed; keeping defaults");
         }
     }
     

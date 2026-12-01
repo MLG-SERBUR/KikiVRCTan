@@ -17,21 +17,33 @@ public sealed class FeedPipeEntryDto
     [JsonProperty("translation")] public string Translation { get; set; } = "";
 }
 
+// FORK: per-anchor render/display settings (was 7 shared fields).
+// The desktop anchor ignores widthCm/opacity/fadeoutDurationSec —
+// its window is screen-sized and hides without fading.
+public sealed class FeedPipeAnchorConfigDto
+{
+    [JsonProperty("fontSize")] public int FontSize { get; set; } = 64;
+    [JsonProperty("maxEntries")] public int MaxEntries { get; set; } = 6;
+    [JsonProperty("widthCm")] public int WidthCm { get; set; } = 90;
+    [JsonProperty("opacity")] public int Opacity { get; set; } = 85;
+    [JsonProperty("displayDurationSec")] public int DisplayDurationSec { get; set; }
+    [JsonProperty("fadeoutDurationSec")] public int FadeoutDurationSec { get; set; } = 2;
+    [JsonProperty("showOriginal")] public bool ShowOriginal { get; set; } = true;
+}
+
 public sealed class FeedPipeConfigDto
 {
-    [JsonProperty("maxEntries")] public int MaxEntries { get; set; } = 6;
-    [JsonProperty("fontSize")] public int FontSize { get; set; } = 64;
-    [JsonProperty("opacity")] public int Opacity { get; set; } = 85;
+    [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
+    [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
     // FORK: one VR overlay per anchor, each independently enabled, each
     // with its own position (was a single shared anchor + posX/Y/Z).
     [JsonProperty("hmdEnabled")] public bool HmdEnabled { get; set; } = true;
     [JsonProperty("leftEnabled")] public bool LeftEnabled { get; set; } = false;
     [JsonProperty("rightEnabled")] public bool RightEnabled { get; set; } = false;
-    [JsonProperty("widthCm")] public int WidthCm { get; set; } = 90;
-    [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
-    [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
-    [JsonProperty("displayDurationSec")] public int DisplayDurationSec { get; set; }
-    [JsonProperty("fadeoutDurationSec")] public int FadeoutDurationSec { get; set; } = 2;
+    [JsonProperty("desktop")] public FeedPipeAnchorConfigDto Desktop { get; set; } = new();
+    [JsonProperty("hmd")] public FeedPipeAnchorConfigDto Hmd { get; set; } = new();
+    [JsonProperty("left")] public FeedPipeAnchorConfigDto Left { get; set; } = new();
+    [JsonProperty("right")] public FeedPipeAnchorConfigDto Right { get; set; } = new();
     [JsonProperty("posXHmd")] public double PosXHmd { get; set; }
     [JsonProperty("posYHmd")] public double PosYHmd { get; set; }
     [JsonProperty("posZHmd")] public double PosZHmd { get; set; }
@@ -41,7 +53,6 @@ public sealed class FeedPipeConfigDto
     [JsonProperty("posXRight")] public double PosXRight { get; set; }
     [JsonProperty("posYRight")] public double PosYRight { get; set; }
     [JsonProperty("posZRight")] public double PosZRight { get; set; }
-    [JsonProperty("showOriginal")] public bool ShowOriginal { get; set; } = true;
 }
 
 public sealed class FeedPipeStateDto

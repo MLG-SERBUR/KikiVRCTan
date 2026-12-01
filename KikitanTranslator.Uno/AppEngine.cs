@@ -175,41 +175,56 @@ public sealed class AppEngine : IDisposable
         }, null, 600, Timeout.Infinite);
     }
 
-    private FeedPipeConfigDto CurrentOverlayConfig() => new()
+    private static FeedPipeAnchorConfigDto AnchorConfig(int fontSize, int maxEntries, int widthCm, int opacity, int displaySec, int fadeoutSec, bool showOriginal) => new()
     {
-        MaxEntries = AppConfig.ConfigObject.OverlayMaxEntries,
-        FontSize = AppConfig.ConfigObject.OverlayFontSize,
-        Opacity = AppConfig.ConfigObject.OverlayOpacity,
-        HmdEnabled = AppConfig.ConfigObject.OverlayHmdEnabled,
-        LeftEnabled = AppConfig.ConfigObject.OverlayLeftEnabled,
-        RightEnabled = AppConfig.ConfigObject.OverlayRightEnabled,
-        WidthCm = AppConfig.ConfigObject.OverlayWidthCm,
-        // FORK: overlay messages carry no timestamp (log feed still has them).
-        ShowTimestamps = false,
-        DesktopOverlay = AppConfig.ConfigObject.DesktopOverlayEnabled,
-        DisplayDurationSec = AppConfig.ConfigObject.OverlayDisplayDurationSec,
-        FadeoutDurationSec = AppConfig.ConfigObject.OverlayFadeoutDurationSec,
-        PosXHmd = AppConfig.ConfigObject.OverlayPosXHmd,
-        PosYHmd = AppConfig.ConfigObject.OverlayPosYHmd,
-        PosZHmd = AppConfig.ConfigObject.OverlayPosZHmd,
-        PosXLeft = AppConfig.ConfigObject.OverlayPosXLeft,
-        PosYLeft = AppConfig.ConfigObject.OverlayPosYLeft,
-        PosZLeft = AppConfig.ConfigObject.OverlayPosZLeft,
-        PosXRight = AppConfig.ConfigObject.OverlayPosXRight,
-        PosYRight = AppConfig.ConfigObject.OverlayPosYRight,
-        PosZRight = AppConfig.ConfigObject.OverlayPosZRight,
-        ShowOriginal = AppConfig.ConfigObject.OverlayShowOriginal,
+        FontSize = fontSize,
+        MaxEntries = maxEntries,
+        WidthCm = widthCm,
+        Opacity = opacity,
+        DisplayDurationSec = displaySec,
+        FadeoutDurationSec = fadeoutSec,
+        ShowOriginal = showOriginal,
     };
+
+    private FeedPipeConfigDto CurrentOverlayConfig()
+    {
+        var cfg = AppConfig.ConfigObject;
+        return new()
+        {
+            HmdEnabled = cfg.OverlayHmdEnabled,
+            LeftEnabled = cfg.OverlayLeftEnabled,
+            RightEnabled = cfg.OverlayRightEnabled,
+            // FORK: overlay messages carry no timestamp (log feed still has them).
+            ShowTimestamps = false,
+            DesktopOverlay = cfg.DesktopOverlayEnabled,
+            Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop),
+            Hmd = AnchorConfig(cfg.OverlayFontSizeHmd, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd),
+            Left = AnchorConfig(cfg.OverlayFontSizeLeft, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft),
+            Right = AnchorConfig(cfg.OverlayFontSizeRight, cfg.OverlayMaxEntriesRight, cfg.OverlayWidthCmRight, cfg.OverlayOpacityRight, cfg.OverlayDisplayDurationSecRight, cfg.OverlayFadeoutDurationSecRight, cfg.OverlayShowOriginalRight),
+            PosXHmd = cfg.OverlayPosXHmd,
+            PosYHmd = cfg.OverlayPosYHmd,
+            PosZHmd = cfg.OverlayPosZHmd,
+            PosXLeft = cfg.OverlayPosXLeft,
+            PosYLeft = cfg.OverlayPosYLeft,
+            PosZLeft = cfg.OverlayPosZLeft,
+            PosXRight = cfg.OverlayPosXRight,
+            PosYRight = cfg.OverlayPosYRight,
+            PosZRight = cfg.OverlayPosZRight,
+        };
+    }
 
     private void PushFeedToOverlay()
     {
         try
         {
             var cfg = AppConfig.ConfigObject;
+            // FORK: the pipe carries enough entries for the anchor with the
+            // largest max-entries; each renderer takes its own share.
+            var cap = Math.Max(1, new[] { cfg.OverlayMaxEntriesDesktop, cfg.OverlayMaxEntriesHmd, cfg.OverlayMaxEntriesLeft, cfg.OverlayMaxEntriesRight }.Max());
             var entries = Feed.GetSnapshot()
                 // FORK: overlay is incoming-only; own mic translations never shown here.
                 .Where(e => e.FromDesktop)
-                .TakeLast(Math.Max(1, cfg.OverlayMaxEntries))
+                .TakeLast(cap)
                 .ToArray();
             _feedWriter?.Write(entries, CurrentOverlayConfig());
         }

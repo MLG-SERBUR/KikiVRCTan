@@ -399,7 +399,6 @@ public sealed partial class MainPage : Page
         DesktopSectionHeader.Text = T("Desktop");
         LeftSectionHeader.Text = T("Left hand");
         RightSectionHeader.Text = T("Right hand");
-        SharedSectionHeader.Text = T("Shared");
 
         StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
@@ -422,12 +421,27 @@ public sealed partial class MainPage : Page
         UiSizeLabel.Text = T("UI size %:");
         GroqLabel.Text = T("Groq:");
         GeminiLabel.Text = T("Gemini:");
-        MaxEntriesLabel.Text = T("Max entries:");
-        OverlayFontSizeLabel.Text = T("Font size:");
-        WidthCmLabel.Text = T("Width (cm):");
-        OpacityLabel.Text = T("Opacity %:");
-        DisplaySecLabel.Text = T("Display sec (0=always):");
-        FadeoutSecLabel.Text = T("Fadeout sec:");
+        MaxEntriesDesktopLabel.Text = T("Max entries:");
+        MaxEntriesHmdLabel.Text = T("Max entries:");
+        MaxEntriesLeftLabel.Text = T("Max entries:");
+        MaxEntriesRightLabel.Text = T("Max entries:");
+        OverlayFontSizeDesktopLabel.Text = T("Font size:");
+        OverlayFontSizeHmdLabel.Text = T("Font size:");
+        OverlayFontSizeLeftLabel.Text = T("Font size:");
+        OverlayFontSizeRightLabel.Text = T("Font size:");
+        WidthCmHmdLabel.Text = T("Width (cm):");
+        WidthCmLeftLabel.Text = T("Width (cm):");
+        WidthCmRightLabel.Text = T("Width (cm):");
+        OpacityHmdLabel.Text = T("Opacity %:");
+        OpacityLeftLabel.Text = T("Opacity %:");
+        OpacityRightLabel.Text = T("Opacity %:");
+        DisplaySecDesktopLabel.Text = T("Display sec (0=always):");
+        DisplaySecHmdLabel.Text = T("Display sec (0=always):");
+        DisplaySecLeftLabel.Text = T("Display sec (0=always):");
+        DisplaySecRightLabel.Text = T("Display sec (0=always):");
+        FadeoutSecHmdLabel.Text = T("Fadeout sec:");
+        FadeoutSecLeftLabel.Text = T("Fadeout sec:");
+        FadeoutSecRightLabel.Text = T("Fadeout sec:");
         PosXHmdLabel.Text = T("Pos X (m):");
         PosYHmdLabel.Text = T("Pos Y (m):");
         PosZHmdLabel.Text = T("Pos Z (m):");
@@ -450,7 +464,10 @@ public sealed partial class MainPage : Page
         HmdEnabledLabel.Text = T("Enabled");
         LeftEnabledLabel.Text = T("Enabled");
         RightEnabledLabel.Text = T("Enabled");
-        ShowOriginalLabel.Text = T("Show original transcription");
+        ShowOriginalDesktopLabel.Text = T("Show original transcription");
+        ShowOriginalHmdLabel.Text = T("Show original transcription");
+        ShowOriginalLeftLabel.Text = T("Show original transcription");
+        ShowOriginalRightLabel.Text = T("Show original transcription");
     }
 
     private void WireControls()
@@ -516,7 +533,10 @@ public sealed partial class MainPage : Page
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
         WireCheck(LeftEnabledBox, v => _cfg.OverlayLeftEnabled = v);
         WireCheck(RightEnabledBox, v => _cfg.OverlayRightEnabled = v);
-        WireCheck(ShowOriginalBox, v => _cfg.OverlayShowOriginal = v);
+        WireCheck(ShowOriginalDesktopBox, v => _cfg.OverlayShowOriginalDesktop = v);
+        WireCheck(ShowOriginalHmdBox, v => _cfg.OverlayShowOriginalHmd = v);
+        WireCheck(ShowOriginalLeftBox, v => _cfg.OverlayShowOriginalLeft = v);
+        WireCheck(ShowOriginalRightBox, v => _cfg.OverlayShowOriginalRight = v);
         // FORK: toggling transcription re-renders the feed, so existing
         // entries gain/lose their transcription line too.
         ShowTranscriptionBox.Toggled += (_, _) =>
@@ -534,11 +554,24 @@ public sealed partial class MainPage : Page
             _cfg.UiScale = v;
             ApplyUiScale();
         });
-        WireNum(MaxEntriesBox, v => _cfg.OverlayMaxEntries = v);
-        WireNum(OverlayFontSizeBox, v => _cfg.OverlayFontSize = v);
-        WireNum(WidthCmBox, v => _cfg.OverlayWidthCm = v);
-        WireNum(DisplaySecBox, v => _cfg.OverlayDisplayDurationSec = v);
-        WireNum(FadeoutSecBox, v => _cfg.OverlayFadeoutDurationSec = v);
+        WireNum(MaxEntriesDesktopBox, v => _cfg.OverlayMaxEntriesDesktop = v);
+        WireNum(OverlayFontSizeDesktopBox, v => _cfg.OverlayFontSizeDesktop = v);
+        WireNum(DisplaySecDesktopBox, v => _cfg.OverlayDisplayDurationSecDesktop = v);
+        WireNum(MaxEntriesHmdBox, v => _cfg.OverlayMaxEntriesHmd = v);
+        WireNum(OverlayFontSizeHmdBox, v => _cfg.OverlayFontSizeHmd = v);
+        WireNum(WidthCmHmdBox, v => _cfg.OverlayWidthCmHmd = v);
+        WireNum(DisplaySecHmdBox, v => _cfg.OverlayDisplayDurationSecHmd = v);
+        WireNum(FadeoutSecHmdBox, v => _cfg.OverlayFadeoutDurationSecHmd = v);
+        WireNum(MaxEntriesLeftBox, v => _cfg.OverlayMaxEntriesLeft = v);
+        WireNum(OverlayFontSizeLeftBox, v => _cfg.OverlayFontSizeLeft = v);
+        WireNum(WidthCmLeftBox, v => _cfg.OverlayWidthCmLeft = v);
+        WireNum(DisplaySecLeftBox, v => _cfg.OverlayDisplayDurationSecLeft = v);
+        WireNum(FadeoutSecLeftBox, v => _cfg.OverlayFadeoutDurationSecLeft = v);
+        WireNum(MaxEntriesRightBox, v => _cfg.OverlayMaxEntriesRight = v);
+        WireNum(OverlayFontSizeRightBox, v => _cfg.OverlayFontSizeRight = v);
+        WireNum(WidthCmRightBox, v => _cfg.OverlayWidthCmRight = v);
+        WireNum(DisplaySecRightBox, v => _cfg.OverlayDisplayDurationSecRight = v);
+        WireNum(FadeoutSecRightBox, v => _cfg.OverlayFadeoutDurationSecRight = v);
         WireDbl(PosXHmdBox, v => _cfg.OverlayPosXHmd = v);
         WireDbl(PosYHmdBox, v => _cfg.OverlayPosYHmd = v);
         WireDbl(PosZHmdBox, v => _cfg.OverlayPosZHmd = v);
@@ -552,11 +585,20 @@ public sealed partial class MainPage : Page
         WireKey(GroqKeyBox, v => _cfg.GroqApiKey = v);
         WireKey(GeminiKeyBox, v => _cfg.GeminiApiKey = v);
 
-        OpacitySlider.ValueChanged += (_, args) =>
+        WireOpacity(OpacityHmdSlider, OpacityHmdValueLabel, v => _cfg.OverlayOpacityHmd = v);
+        WireOpacity(OpacityLeftSlider, OpacityLeftValueLabel, v => _cfg.OverlayOpacityLeft = v);
+        WireOpacity(OpacityRightSlider, OpacityRightValueLabel, v => _cfg.OverlayOpacityRight = v);
+    }
+
+    // FORK: one opacity slider per VR anchor; the desktop anchor has none.
+    private void WireOpacity(Slider slider, TextBlock label, Action<int> set)
+    {
+        slider.ValueChanged += (_, args) =>
         {
             if (_loading) return;
-            _cfg.OverlayOpacity = (int)Math.Round(args.NewValue);
-            OpacityValueLabel.Text = ((int)Math.Round(args.NewValue)) + "%";
+            var v = (int)Math.Round(args.NewValue);
+            set(v);
+            label.Text = v + "%";
         };
     }
 
@@ -610,16 +652,32 @@ public sealed partial class MainPage : Page
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
             LeftEnabledBox.IsOn = _cfg.OverlayLeftEnabled;
             RightEnabledBox.IsOn = _cfg.OverlayRightEnabled;
-            ShowOriginalBox.IsOn = _cfg.OverlayShowOriginal;
+            ShowOriginalDesktopBox.IsOn = _cfg.OverlayShowOriginalDesktop;
+            ShowOriginalHmdBox.IsOn = _cfg.OverlayShowOriginalHmd;
+            ShowOriginalLeftBox.IsOn = _cfg.OverlayShowOriginalLeft;
+            ShowOriginalRightBox.IsOn = _cfg.OverlayShowOriginalRight;
 
             LogSizeBox.Value = Math.Clamp(_cfg.LogFontSize, 8, 24);
             LogEntriesBox.Value = Math.Clamp(_cfg.LogMaxEntries, 10, 1000);
             UiScaleBox.Value = Math.Clamp(_cfg.UiScale, 80, 250);
-            MaxEntriesBox.Value = Math.Clamp(_cfg.OverlayMaxEntries, 1, 12);
-            OverlayFontSizeBox.Value = Math.Clamp(_cfg.OverlayFontSize, 24, 160);
-            WidthCmBox.Value = Math.Clamp(_cfg.OverlayWidthCm, 40, 200);
-            DisplaySecBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSec, 0, 3600);
-            FadeoutSecBox.Value = Math.Clamp(_cfg.OverlayFadeoutDurationSec, 0, 30);
+            MaxEntriesDesktopBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesDesktop, 1, 12);
+            OverlayFontSizeDesktopBox.Value = Math.Clamp(_cfg.OverlayFontSizeDesktop, 24, 160);
+            DisplaySecDesktopBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSecDesktop, 0, 3600);
+            MaxEntriesHmdBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesHmd, 1, 12);
+            OverlayFontSizeHmdBox.Value = Math.Clamp(_cfg.OverlayFontSizeHmd, 24, 160);
+            WidthCmHmdBox.Value = Math.Clamp(_cfg.OverlayWidthCmHmd, 40, 200);
+            DisplaySecHmdBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSecHmd, 0, 3600);
+            FadeoutSecHmdBox.Value = Math.Clamp(_cfg.OverlayFadeoutDurationSecHmd, 0, 30);
+            MaxEntriesLeftBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesLeft, 1, 12);
+            OverlayFontSizeLeftBox.Value = Math.Clamp(_cfg.OverlayFontSizeLeft, 24, 160);
+            WidthCmLeftBox.Value = Math.Clamp(_cfg.OverlayWidthCmLeft, 40, 200);
+            DisplaySecLeftBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSecLeft, 0, 3600);
+            FadeoutSecLeftBox.Value = Math.Clamp(_cfg.OverlayFadeoutDurationSecLeft, 0, 30);
+            MaxEntriesRightBox.Value = Math.Clamp(_cfg.OverlayMaxEntriesRight, 1, 12);
+            OverlayFontSizeRightBox.Value = Math.Clamp(_cfg.OverlayFontSizeRight, 24, 160);
+            WidthCmRightBox.Value = Math.Clamp(_cfg.OverlayWidthCmRight, 40, 200);
+            DisplaySecRightBox.Value = Math.Clamp(_cfg.OverlayDisplayDurationSecRight, 0, 3600);
+            FadeoutSecRightBox.Value = Math.Clamp(_cfg.OverlayFadeoutDurationSecRight, 0, 30);
             PosXHmdBox.Value = Math.Clamp(_cfg.OverlayPosXHmd, -2, 2);
             PosYHmdBox.Value = Math.Clamp(_cfg.OverlayPosYHmd, -2, 2);
             PosZHmdBox.Value = Math.Clamp(_cfg.OverlayPosZHmd, -2, 2);
@@ -631,8 +689,12 @@ public sealed partial class MainPage : Page
             PosZRightBox.Value = Math.Clamp(_cfg.OverlayPosZRight, -2, 2);
             GroqKeyBox.Text = _cfg.GroqApiKey;
             GeminiKeyBox.Text = _cfg.GeminiApiKey;
-            OpacitySlider.Value = Math.Clamp(_cfg.OverlayOpacity, 10, 100);
-            OpacityValueLabel.Text = ((int)OpacitySlider.Value) + "%";
+            OpacityHmdSlider.Value = Math.Clamp(_cfg.OverlayOpacityHmd, 10, 100);
+            OpacityHmdValueLabel.Text = ((int)OpacityHmdSlider.Value) + "%";
+            OpacityLeftSlider.Value = Math.Clamp(_cfg.OverlayOpacityLeft, 10, 100);
+            OpacityLeftValueLabel.Text = ((int)OpacityLeftSlider.Value) + "%";
+            OpacityRightSlider.Value = Math.Clamp(_cfg.OverlayOpacityRight, 10, 100);
+            OpacityRightValueLabel.Text = ((int)OpacityRightSlider.Value) + "%";
 
             RefreshMics();
             RefreshTargetQuickButtons();
