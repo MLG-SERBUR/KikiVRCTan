@@ -26,7 +26,9 @@ public partial class Form1 : Form
         // minimize, or close it.)
         this.FormBorderStyle = FormBorderStyle.Sizable;
         this.Text = "KikiVRCTan Overlay";
-        this.MaximizeBox = false;
+        // FORK: maximize works now (was disabled — the windowed overlay
+        // came out tiny and there was no way to make it bigger).
+        this.MaximizeBox = true;
         this.TopMost = true;
         this.BackColor = Color.Lime;
         this.TransparencyKey = Color.Lime;
@@ -41,12 +43,38 @@ public partial class Form1 : Form
             true);
         this.UpdateStyles();
 
-        SetWindowPos(this.Handle, HWND_TOPMOST, 0, 0, 0, 0, TOPMOST_FLAGS);
-
         // FORK: layered only (for the lime transparency key), not
         // click-through — the window must take mouse input to be moved.
         int initialStyle = (int)GetWindowLong(this.Handle, GWL_EXSTYLE);
         SetWindowLong(this.Handle, GWL_EXSTYLE, initialStyle | WS_EX_LAYERED);
+
+        // FORK: topmost goes LAST, after the style change above — changing
+        // extended styles can drop the window out of the topmost band, and
+        // the overlay kept ending up behind other windows.
+        AssertTopMost();
+    }
+
+    // FORK: (re-)assert the topmost slot. TopMost alone did not hold —
+    // the overlay kept sinking behind other windows — so this runs on
+    // show, on activation, and after every frame is shown.
+    private void AssertTopMost()
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        this.TopMost = true;
+        SetWindowPos(this.Handle, HWND_TOPMOST, 0, 0, 0, 0,
+            TOPMOST_FLAGS | SWP_NOACTIVATE);
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        AssertTopMost();
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        AssertTopMost();
     }
 
     // FORK: start hidden (see _allowVisible); Application.Run would
@@ -93,9 +121,22 @@ public partial class Form1 : Form
         }
     }
     
+    // FORK: the drawn size of the current frame. Half the primary
+    // screen wide — big enough to read at a glance — and, crucially,
+    // sized to the SCREEN, never to the window: the windowed overlay
+    // drew at Width/4 of a 1280 window, so the feed came out tiny
+    // inside a mostly empty window.
+    private Size DrawnSize()
+    {
+        if (img == null) return Size.Empty;
+        int w = (Screen.PrimaryScreen?.Bounds.Width ?? 1920) / 2;
+        int h = (int)Math.Round((double)img.Height * w / img.Width);
+        return new Size(Math.Max(1, w), Math.Max(1, h));
+    }
+
     private void RebuildBackBuffer()
     {
-        var newBuffer = new Bitmap(this.Width, this.Height);
+        var newBuffer = new Bitmap(Math.Max(1, this.ClientSize.Width), Math.Max(1, this.ClientSize.Height));
 
         using (var g = Graphics.FromImage(newBuffer))
         {
@@ -103,21 +144,38 @@ public partial class Form1 : Form
 
             if (img != null)
             {
-                int w = this.Width / (_feedMode ? 4 : 5);
-                int h = img.Height / (img.Width / (this.Width / (_feedMode ? 4 : 5)));
-                int x = (this.Width - w) / 2;
-                int y = this.Height - h - 50;
-
-                Console.WriteLine($"Rendering to back buffer: {w}x{h}");
-                g.DrawImage(img, x, y, w, h);
+                // FORK: draw 1:1 at the screen-derived size, centered. The
+                // window is fitted to this size (FitWindowToImage), so
+                // there is no empty border; when the window is bigger
+                // (maximized, or dragged larger) the frame stays centered
+                // at full size instead of shrinking to fit the window.
+                var size = DrawnSize();
+                int x = Math.Max(0, (this.ClientSize.Width - size.Width) / 2);
+                int y = Math.Max(0, (this.ClientSize.Height - size.Height) / 2);
+                g.DrawImage(img, x, y, size.Width, size.Height);
             }
         }
-        
+
         var old = Interlocked.Exchange(ref _backBuffer, newBuffer);
         old?.Dispose();
 
         Invalidate();
         Update();
+    }
+
+    // FORK: fit the window to the drawn overlay — the frame hugs the
+    // content, no empty transparent border. The bottom edge stays put
+    // (position preserved), so the feed grows upward as entries arrive,
+    // like the old bottom-anchored fullscreen overlay. Skipped while
+    // maximized or minimized; the next frame re-fits after restore.
+    private void FitWindowToImage()
+    {
+        if (img == null || WindowState != FormWindowState.Normal) return;
+        var target = DrawnSize();
+        if (target.IsEmpty || ClientSize == target) return;
+        var bottom = this.Top + this.Height;
+        ClientSize = target;
+        this.Top = bottom - this.Height;
     }
 
     public void SetImage(Image newImg, int timeLeft)
@@ -127,8 +185,12 @@ public partial class Form1 : Form
         old?.Dispose();
 
         this.time = timeLeft;
-        
-        Invoke(RebuildBackBuffer);
+
+        Invoke(() =>
+        {
+            FitWindowToImage();
+            RebuildBackBuffer();
+        });
 
         Task.Run(() =>
         {
@@ -159,6 +221,8 @@ public partial class Form1 : Form
         {
             _allowVisible = true;
             if (!Visible && !_hiddenByUser) Show();
+            AssertTopMost();
+            FitWindowToImage();
             RebuildBackBuffer();
         });
 
@@ -210,6 +274,7 @@ public partial class Form1 : Form
     private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
     private const UInt32 SWP_NOSIZE = 0x0001;
     private const UInt32 SWP_NOMOVE = 0x0002;
+    private const UInt32 SWP_NOACTIVATE = 0x0010;
     private const UInt32 TOPMOST_FLAGS = SWP_NOMOVE | SWP_NOSIZE;
 
     [DllImport("user32.dll", SetLastError = true)]
