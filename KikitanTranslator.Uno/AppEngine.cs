@@ -37,6 +37,10 @@ public sealed class AppEngine : IDisposable
 
     private Kikitan? _microphoneKikitan;
     private Kikitan? _desktopKikitan;
+    // FORK: last forwarded recognizer status per pipeline, for the dedupe
+    // in ForwardRecognizerStatus.
+    private RecognizerStatus _lastMicStatus = RecognizerStatus.NotStarted;
+    private RecognizerStatus _lastDesktopStatus = RecognizerStatus.NotStarted;
     private ITranslator? _translator;
     private Microphone? _mic;
     private Loopback? _loopback;
@@ -268,6 +272,9 @@ public sealed class AppEngine : IDisposable
                 // still send, so muting mid-utterance doesn't kill them.
                 () => !(cfg.DisableWhenMuted && _isMuted),
                 chatbox == null ? null : typing => chatbox.SetTyping(typing));
+            // FORK: surface connect/disconnect in the status text (see
+            // ForwardRecognizerStatus).
+            _microphoneKikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(false, status);
             // FORK: own mic is always in the feed now (no toggle). The
             // interim branch feeds the live log entry; the final clears
             // it and lands as a normal entry.
@@ -307,6 +314,7 @@ public sealed class AppEngine : IDisposable
             };
 
             _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true);
+            _desktopKikitan.OnRecognizerStatusChanged += status => ForwardRecognizerStatus(true, status);
             // FORK: same live/final split as the mic side (see above).
             _desktopKikitan.AddOutput(new Custom((r, t, f) =>
             {
@@ -327,6 +335,31 @@ public sealed class AppEngine : IDisposable
 
         _running = true;
         StatusChanged?.Invoke("Running");
+    }
+
+    // FORK: recognizer connect/disconnect was invisible in the status text
+    // (nothing subscribed to OnRecognizerStatusChanged) — a reconnecting
+    // mic just showed "Running". Forward it, deduped per pipeline, so a
+    // disconnect/reconnect shows in the thingy. Running fires on every
+    // turn start, so without the dedupe it would spam the status text.
+    private void ForwardRecognizerStatus(bool desktop, RecognizerStatus status)
+    {
+        if (desktop)
+        {
+            if (status == _lastDesktopStatus) return;
+            _lastDesktopStatus = status;
+        }
+        else
+        {
+            if (status == _lastMicStatus) return;
+            _lastMicStatus = status;
+        }
+        StatusChanged?.Invoke(status switch
+        {
+            RecognizerStatus.Connecting => desktop ? "Desktop connecting…" : "Mic connecting…",
+            RecognizerStatus.Running => "Running",
+            _ => desktop ? "Desktop disconnected" : "Mic disconnected",
+        });
     }
 
     // FORK: typed text to translate directly. With the mic pipeline running

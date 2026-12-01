@@ -207,7 +207,9 @@ public sealed partial class MainPage : Page
     private string TranslateStatus(string msg) => msg switch
     {
         "Stopped" or "Running" or "Translator unavailable: check API key"
-            or "Translation failed" or "Downloading update..." or "Update downloaded" => T(msg),
+            or "Translation failed" or "Downloading update..." or "Update downloaded"
+            or "Mic connecting…" or "Mic disconnected"
+            or "Desktop connecting…" or "Desktop disconnected" => T(msg),
         _ => msg,
     };
 

@@ -1,4 +1,5 @@
-﻿using KikitanTranslator.Base.Outputs;
+﻿using System.Threading;
+using KikitanTranslator.Base.Outputs;
 using KikitanTranslator.Base.Translators;
 using KikitanTranslator.Recognizers;
 using KikitanTranslator.Utility;
@@ -36,10 +37,20 @@ public class Kikitan : IDisposable
     // state (including a pending cut-off suppression) untouched.
     private bool _manualBypass;
     // FORK: speech typing indicator callback (mic pipeline only, wired by
-    // AppEngine to the Chatbox). True on mic interims, false on mic finals —
-    // including translation-failed and empty finals — so it can never stick
-    // on. Manual (typed) finals never touch it; MainForm owns typed typing.
+    // AppEngine to the Chatbox). True on mic interims, false the moment a
+    // mic final arrives — before translation, so a slow translator can't
+    // hold the indicator — and on a 3s interim-idle timeout if the final
+    // is late (noisy room keeping the turn alive). Manual (typed) finals
+    // never touch it; MainForm owns typed typing.
     private readonly Action<bool>? _onTyping;
+    // FORK: speech typing idle timeout (see _onTyping). Bing only ends a
+    // turn — and only then does the final clear typing — after silence, so
+    // in a noisy room the turn can stay alive long after the user stopped
+    // speaking. No mic interim for 3s means the user stopped; clear the
+    // indicator now. The later final clears again (idempotent).
+    private DateTime _lastMicInterimAt = DateTime.MinValue;
+    private bool _speechTypingOn;
+    private Timer? _typingIdleTimer;
     
     public event OnRecognizerStatus? OnRecognizerStatusChanged;
 
@@ -66,7 +77,10 @@ public class Kikitan : IDisposable
         _recognizer.Start(_isLoopback ? AppConfig.ConfigObject.TargetLanguage : AppConfig.ConfigObject.SourceLanguage, _errorHandler);
         _running = true;
         Log.Information($"[KKTN] Recognizer start result: desktop={_isLoopback}, status={_recognizer.Status()}");
-        
+
+        _typingIdleTimer?.Dispose();
+        _typingIdleTimer = new Timer(_ => CheckSpeechTypingIdle(), null, 500, 500);
+
         Task.Run(QueueWorker);
     }
 
@@ -74,7 +88,8 @@ public class Kikitan : IDisposable
     {
         _recognizer.Stop();
         _running = false;
-        
+        StopSpeechTyping();
+
         Log.Information("[KKTN] Kikitan has stopped");
     }
 
@@ -155,7 +170,12 @@ public class Kikitan : IDisposable
             // FORK: mic interims mean the user is speaking — show the typing
             // indicator. Desktop (incoming) interims never drive it, and
             // gate-dropped interims return above without reaching here.
-            if (!_isLoopback) _onTyping?.Invoke(true);
+            if (!_isLoopback)
+            {
+                _onTyping?.Invoke(true);
+                _lastMicInterimAt = DateTime.UtcNow;
+                _speechTypingOn = true;
+            }
             if (AppConfig.ConfigObject.Recognizer == 2)
             {
                 foreach (var output in _outputs)
@@ -178,6 +198,10 @@ public class Kikitan : IDisposable
 
     private void ProcessFinal(string text, bool manual = false)
     {
+        // FORK: the user stopped speaking the moment the final arrives, so
+        // clear the typing indicator now — before the blocking translation
+        // below. A slow translator must not hold the indicator.
+        ClearSpeechTyping(manual);
         // FORK: manual text is plain typed text, not a Gemini recognizer
         // "input|output" pair, so it always goes through the translator even
         // when the Gemini recognizer is selected (which otherwise forwards
@@ -189,7 +213,6 @@ public class Kikitan : IDisposable
                 output.Send(text.Split("|")[0], text.Split("|")[1], true);
             }
 
-            ClearSpeechTyping(manual);
             return;
         }
 
@@ -198,7 +221,7 @@ public class Kikitan : IDisposable
             output.Send(text, "", false);
         }
 
-        if (text.Length == 0) { ClearSpeechTyping(manual); return; }
+        if (text.Length == 0) return;
 
         try
         {
@@ -225,16 +248,45 @@ public class Kikitan : IDisposable
             
             _errorHandler.OnError($"Error while translating: {e.Message}");
         }
-
-        ClearSpeechTyping(manual);
     }
 
-    // FORK: mic finals clear the speech typing indicator, including the
-    // translation-failed and empty-text exits, so it can never stick on.
-    // Manual (typed) finals never touch it — MainForm owns typed typing.
+    // FORK: mic finals clear the speech typing indicator up front, before
+    // translation — a slow translator must not hold it — and the idle
+    // timeout covers finals that never arrive. Manual (typed) finals never
+    // touch it; MainForm owns typed typing.
     private void ClearSpeechTyping(bool manual)
     {
-        if (!manual && !_isLoopback) _onTyping?.Invoke(false);
+        if (manual || _isLoopback) return;
+        _speechTypingOn = false;
+        _onTyping?.Invoke(false);
+    }
+
+    // FORK: speech typing idle timeout (see _lastMicInterimAt). No mic
+    // interim for 3s means the user stopped speaking, even if Bing has
+    // not ended the turn yet — clear the indicator now instead of waiting
+    // for the final. Runs on a thread-pool timer; the later final clears
+    // again, so a stale fire is harmless.
+    private void CheckSpeechTypingIdle()
+    {
+        if (!_speechTypingOn || _onTyping == null) return;
+        if (DateTime.UtcNow - _lastMicInterimAt > TimeSpan.FromSeconds(3))
+        {
+            _speechTypingOn = false;
+            _onTyping(false);
+        }
+    }
+
+    // FORK: engine stop/dispose must not leave the indicator on — the
+    // final that would have cleared it never arrives.
+    private void StopSpeechTyping()
+    {
+        _typingIdleTimer?.Dispose();
+        _typingIdleTimer = null;
+        if (_speechTypingOn)
+        {
+            _speechTypingOn = false;
+            _onTyping?.Invoke(false);
+        }
     }
 
     private void OnRecognizerStatus(RecognizerStatus status) => OnRecognizerStatusChanged?.Invoke(status);
@@ -274,6 +326,7 @@ public class Kikitan : IDisposable
     public void Dispose()
     {
         _running = false;
+        StopSpeechTyping();
         _recognizer.Dispose();
         _translator.Dispose();
     }

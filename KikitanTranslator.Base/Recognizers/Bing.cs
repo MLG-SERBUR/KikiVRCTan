@@ -32,6 +32,16 @@ public class Bing : IRecognizer
     
     private readonly uint RESTART_LIMIT = 20;
 
+    // FORK: manual restart with backoff (see DisconnectionHappened). The
+    // library's own reconnect is disabled (IsReconnectionEnabled = false)
+    // — it retries immediately, which fed the Nov 30 storm — so Bing owns
+    // the only restart path: one restart at a time, exponential backoff,
+    // and the old client disposed so its handlers can't restart again.
+    private readonly object _restartLock = new();
+    private bool _restarting;
+    private bool _stopRequested;
+    private int _reconnectAttempts;
+
     public Bing(ICapture capture)
     {
         _capture = capture;
@@ -56,6 +66,7 @@ public class Bing : IRecognizer
         ChangeRecognizerStatus(RecognizerStatus.Connecting);
         
         _language = language;
+        _stopRequested = false;
         var url = $"wss://speech.platform.bing.com/speech/recognition/edge/interactive/v1?TrustedClientToken={Constants.BING_TRUSTED_TOKEN}&Sec-MS-GEC={GenerateSecMsSec()}&Sec-MS-GEC-Version={Constants.BING_MS_VERSION}&language={_language}&profanity=raw";
 
         var factory = new Func<ClientWebSocket>(() =>
@@ -65,7 +76,28 @@ public class Bing : IRecognizer
             return client;
         });
 
+        WebsocketClient? previousClient = _client;
         _client = new WebsocketClient(new Uri(url), factory);
+        var thisClient = _client;
+        // FORK: the library reconnects immediately on a lost connection
+        // (LostReconnectTimeout defaults to null), which fed the Nov 30
+        // reconnect storm. Disable it — the DisconnectionHappened handler
+        // below is the only restart path, with backoff. The setup in
+        // ReconnectionHappened still runs on every connect, including the
+        // first, regardless of this flag (verified in the library source:
+        // StartClient fires the event on the initial connect).
+        _client.IsReconnectionEnabled = false;
+        if (previousClient != null)
+        {
+            // FORK: dispose the old client on a background task, never
+            // inline — Start() can run from inside the old client's own
+            // event callback, where disposing it would throw.
+            _ = Task.Run(() =>
+            {
+                try { previousClient.Dispose(); }
+                catch (Exception e) { Log.Warning(e, "[BING] Failed to dispose previous client"); }
+            });
+        }
         
         _client.ReconnectionHappened.Subscribe(async info =>
         {
@@ -73,6 +105,7 @@ public class Bing : IRecognizer
             if (_status == RecognizerStatus.Running) return;
             
             Reset();
+            _reconnectAttempts = 0;
             Log.Information($"[BING] Connection setup started: connection={_connectionId}, request={_currentRequestId}");
             await Task.Delay(100);
             
@@ -167,11 +200,38 @@ public class Bing : IRecognizer
             Log.Error($"[BING] Websocket connection has closed. Reason: {info.Type}");
             ChangeRecognizerStatus(RecognizerStatus.NotStarted);
 
-            if (info.Type != DisconnectionType.ByServer) return;
-            Log.Information($"[BING] Server disconnect; restart scheduled in 1000ms: connection={_connectionId}, capture={_capture.GetType().Name}");
-            await Task.Delay(1000);
-            
-            Start(_language, errorHandler);
+            // FORK: only this client's own disconnect restarts it — a
+            // stale (already replaced) client's event is ignored, so one
+            // drop can never spawn a second restart.
+            if (!ReferenceEquals(_client, thisClient)) return;
+            // FORK: a deliberate stop never restarts.
+            if (info.Type is DisconnectionType.ByUser or DisconnectionType.Exit) return;
+            if (_stopRequested) return;
+            lock (_restartLock)
+            {
+                if (_restarting) return;
+                _restarting = true;
+            }
+            try
+            {
+                // FORK: exponential backoff — on Nov 30 the server closed
+                // every attempt within a second, so retrying fast just
+                // hammered it. 2s, 4s, 8s, 16s, then 30s; no cap on tries,
+                // the retries are slow and harmless once the storm is gone.
+                var delaySeconds = Math.Min(2 << Math.Min(_reconnectAttempts, 4), 30);
+                _reconnectAttempts++;
+                // FORK: surfaced in the app status text (via OnError) so a
+                // reconnecting mic is visible instead of silent.
+                errorHandler?.OnError($"Bing disconnected — reconnect attempt {_reconnectAttempts} in {delaySeconds}s…");
+                Log.Information($"[BING] Server disconnect; restart scheduled in {delaySeconds}s (attempt {_reconnectAttempts}): connection={_connectionId}, capture={_capture.GetType().Name}");
+                await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
+                if (_stopRequested || !ReferenceEquals(_client, thisClient)) return;
+                Start(_language, errorHandler);
+            }
+            finally
+            {
+                lock (_restartLock) { _restarting = false; }
+            }
         });
 
         _client.Start();
@@ -179,6 +239,7 @@ public class Bing : IRecognizer
 
     public void Stop()
     {
+        _stopRequested = true;
         _capture.Stop();
         _client.Stop(WebSocketCloseStatus.NormalClosure, "User request");
         ChangeRecognizerStatus(RecognizerStatus.NotStarted);

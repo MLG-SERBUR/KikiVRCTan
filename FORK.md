@@ -124,9 +124,15 @@ heap, working set, private bytes) from the same benchmark work.
   is keystrokes-only — speech output never sends it — and only character
   keys trigger it (Backspace, Delete, arrows, Enter never do); a second
   clear goes out 1s after each send. Speech typing is driven separately by
-  the mic pipeline (true on interim, false on mic final including
-  translation failure, so it can't stick on); incoming speech and typed
-  sends never drive it. The title bar shows the short build
+  the mic pipeline: true on interim, false the moment the mic final
+  arrives — before translation, so a slow translator can't hold the
+  indicator — and on a 3s interim-idle timeout if the final is late (a
+  noisy room can keep Bing's turn alive long after the user stopped
+  speaking); incoming speech and typed sends never drive it. The
+  recognizer's connect/disconnect state shows in the status text
+  ("Mic connecting…", "Mic disconnected", same for Desktop), deduped
+  per pipeline so the every-turn Running event doesn't spam it; a Bing
+  reconnect also reports its attempt and next delay there. The title bar shows the short build
   SHA from `version.txt`, so a stale build is visible at a glance.
 - `Languages.cs` — generated from upstream
   `KikitanTranslator.Photino/UserInterface/src/util/constants.ts`, plus
@@ -157,6 +163,15 @@ heap, working set, private bytes) from the same benchmark work.
   all four anchors, so nothing changes visually. The old keys are dropped
   on the next save. `feed_show_own` is
   gone — own mic is always in the feed.
+- `Recognizers/Bing.cs`: the library's auto-reconnect is disabled
+  (it retries immediately, which fed a Nov 30 reconnect storm: 19
+  connection setups in 5s, each `Start()` building a new client without
+  disposing the old one, memory climbing until the process died). The
+  disconnect handler is now the only restart path: one restart at a
+  time (single-flight + stale-client guard), the old client disposed,
+  exponential backoff 2s → 4s → 8s → 16s → 30s, attempt counter reset
+  on a successful connect, and the attempt + delay reported in the
+  status text. A deliberate stop never restarts.
 
 **`KikitanTranslator.Overlay`** — additive + small marked edits:
 
