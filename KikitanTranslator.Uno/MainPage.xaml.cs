@@ -99,7 +99,9 @@ public sealed class LeftWrapPanel : Panel
 // translation are separate lines (like VRCT); the header carries the
 // timestamp + speaker (You / Incoming). TranscriptionVisibility is fixed
 // at creation from the "Show transcription" setting; toggling it rebuilds
-// the list (RepopulateFeed).
+// the list (RepopulateFeed). IsLive marks the provisional in-progress
+// utterance (interim transcription); it renders dimmed with a trailing
+// "…" until its final replaces it.
 public sealed class FeedItemView
 {
     public required string Header { get; init; }
@@ -107,6 +109,8 @@ public sealed class FeedItemView
     public required string MainText { get; init; }
     public required Brush Accent { get; init; }
     public required Visibility TranscriptionVisibility { get; init; }
+    public required bool IsLive { get; init; }
+    public double Opacity => IsLive ? 0.6 : 1;
 }
 
 public sealed partial class MainPage : Page
@@ -121,10 +125,13 @@ public sealed partial class MainPage : Page
     private readonly AppEngine _engine;
     private readonly ConfigObject _cfg;
     private readonly ObservableCollection<FeedItemView> _feedItems = new();
+    // FORK: the provisional live entries (one per side); see UpdateLiveFeedItem.
+    private FeedItemView? _liveMicItem;
+    private FeedItemView? _liveDesktopItem;
     private readonly DispatcherTimer _typingTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _sendClearTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Updater _updater = new();
-    private readonly List<(Button Button, string Code)> _targetQuickButtons = [];
+    private readonly List<(ToggleButton Button, string Code)> _targetQuickButtons = [];
     private readonly List<ComboBox> _sourceCombos = [];
     private string _uiLang = "en";
     private string _lastStatus = "Stopped";
@@ -176,6 +183,7 @@ public sealed partial class MainPage : Page
         _targetQuickButtons.Add((QuickZh, "zh"));
         _targetQuickButtons.Add((QuickAr, "ar"));
         _targetQuickButtons.Add((QuickEs, "es"));
+        _targetQuickButtons.Add((QuickTranscription, ConfigObject.TranscriptionOnlyTarget));
         _sourceCombos.Add(FromComboMain);
         _sourceCombos.Add(FromComboSettings);
 
@@ -388,7 +396,6 @@ public sealed partial class MainPage : Page
         VoiceGroupHeader.Text = T("Voice");
         VrChatGroupHeader.Text = T("VRChat");
         ApiKeysGroupHeader.Text = T("API keys");
-        AdvancedGroupHeader.Text = T("Advanced");
         DesktopSectionHeader.Text = T("Desktop");
         LeftSectionHeader.Text = T("Left hand");
         RightSectionHeader.Text = T("Right hand");
@@ -410,7 +417,8 @@ public sealed partial class MainPage : Page
         RecognizerLabel.Text = T("Recognizer:");
         TranslatorLabel.Text = T("Translator:");
         MicLabel.Text = T("Mic:");
-        LogSizeLabel.Text = T("Log size:");
+        LogSizeLabel.Text = T("Log font size:");
+        LogEntriesLabel.Text = T("Max log entries:");
         UiSizeLabel.Text = T("UI size %:");
         GroqLabel.Text = T("Groq:");
         GeminiLabel.Text = T("Gemini:");
@@ -431,20 +439,18 @@ public sealed partial class MainPage : Page
         PosZRightLabel.Text = T("Pos Z (m):");
 
         SendToChatboxBox.Content = T("Send to chatbox");
-        ShowTranscriptionBox.Header = T("Show transcription");
-        TranslateMySpeechBox.Header = T("Translate my speech");
-        TranslateIncomingBox.Header = T("Translate incoming speech");
-        TranscriptionOnlyBox.Header = T("Transcription only (no translation)");
+        ShowTranscriptionLabel.Text = T("Show transcription");
+        TranslateMySpeechLabel.Text = T("Translate my speech");
+        TranslateIncomingLabel.Text = T("Translate incoming speech");
         TranslationOnlyBox.Content = T("Translation only (no original)");
         SendWithoutWaitingBox.Content = T("Send without waiting for finish");
         DisableWhenMutedBox.Content = T("Disable when muted");
         SendUserDataBox.Content = T("Send user data (OSC)");
-        DesktopOverlayBox.Header = T("Desktop overlay");
-        HmdEnabledBox.Header = T("Enabled");
-        LeftEnabledBox.Header = T("Enabled");
-        RightEnabledBox.Header = T("Enabled");
-        ShowOriginalBox.Header = T("Show original text");
-        ShowOwnMicBox.Header = T("Show own mic in feed");
+        DesktopOverlayLabel.Text = T("Desktop overlay");
+        HmdEnabledLabel.Text = T("Enabled");
+        LeftEnabledLabel.Text = T("Enabled");
+        RightEnabledLabel.Text = T("Enabled");
+        ShowOriginalLabel.Text = T("Show original transcription");
     }
 
     private void WireControls()
@@ -475,7 +481,15 @@ public sealed partial class MainPage : Page
         }
         TargetCombo.SelectionChanged += (_, _) =>
         {
-            if (!_loading && TargetCombo.SelectedItem is LangOption o) _cfg.TargetLanguage = o.Code;
+            // FORK: transcription-only is a target choice, not a language:
+            // picking it flips the SpeechToTextOnly flag and leaves the
+            // real target language alone (the recognizers always need a
+            // real language). Picking a language clears the flag.
+            if (!_loading && TargetCombo.SelectedItem is LangOption o)
+            {
+                if (o.Code == ConfigObject.TranscriptionOnlyTarget) _cfg.SpeechToTextOnly = true;
+                else { _cfg.TargetLanguage = o.Code; _cfg.SpeechToTextOnly = false; }
+            }
             RefreshTargetQuickButtons();
         };
         RecognizerCombo.SelectionChanged += (_, _) =>
@@ -494,7 +508,6 @@ public sealed partial class MainPage : Page
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
         WireCheck(TranslateMySpeechBox, v => _cfg.MicTranslation = v);
         WireCheck(TranslateIncomingBox, v => _cfg.DesktopTranslation = v);
-        WireCheck(TranscriptionOnlyBox, v => _cfg.SpeechToTextOnly = v);
         WireCheck(TranslationOnlyBox, v => _cfg.TranslationOnly = v);
         WireCheck(SendWithoutWaitingBox, v => _cfg.SendWithoutWaitingForFinish = v);
         WireCheck(DisableWhenMutedBox, v => _cfg.DisableWhenMuted = v);
@@ -504,7 +517,6 @@ public sealed partial class MainPage : Page
         WireCheck(LeftEnabledBox, v => _cfg.OverlayLeftEnabled = v);
         WireCheck(RightEnabledBox, v => _cfg.OverlayRightEnabled = v);
         WireCheck(ShowOriginalBox, v => _cfg.OverlayShowOriginal = v);
-        WireCheck(ShowOwnMicBox, v => _cfg.FeedShowOwn = v);
         // FORK: toggling transcription re-renders the feed, so existing
         // entries gain/lose their transcription line too.
         ShowTranscriptionBox.Toggled += (_, _) =>
@@ -515,6 +527,7 @@ public sealed partial class MainPage : Page
         };
 
         WireNum(LogSizeBox, v => { _cfg.LogFontSize = v; ApplyLogFont(); });
+        WireNum(LogEntriesBox, v => _cfg.LogMaxEntries = v);
         WireNum(UiScaleBox, v =>
         {
             if (_cfg.UiScale == v) return;
@@ -569,9 +582,9 @@ public sealed partial class MainPage : Page
         box.ValueChanged += (_, args) => { if (!_loading) set(args.NewValue); };
     }
 
-    private void WireKey(PasswordBox box, Action<string> set)
+    private void WireKey(TextBox box, Action<string> set)
     {
-        box.PasswordChanged += (_, _) => { if (!_loading) set(box.Password); };
+        box.TextChanged += (_, _) => { if (!_loading) set(box.Text); };
     }
 
     private void LoadFromConfig()
@@ -581,7 +594,7 @@ public sealed partial class MainPage : Page
         {
             SelectByCode(FromComboMain, _cfg.SourceLanguage);
             SelectByCode(FromComboSettings, _cfg.SourceLanguage);
-            SelectByCode(TargetCombo, _cfg.TargetLanguage);
+            SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
             RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 2);
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
 
@@ -589,7 +602,6 @@ public sealed partial class MainPage : Page
             ShowTranscriptionBox.IsOn = _cfg.FeedShowTranscription;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
-            TranscriptionOnlyBox.IsOn = _cfg.SpeechToTextOnly;
             TranslationOnlyBox.IsChecked = _cfg.TranslationOnly;
             SendWithoutWaitingBox.IsChecked = _cfg.SendWithoutWaitingForFinish;
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
@@ -599,9 +611,9 @@ public sealed partial class MainPage : Page
             LeftEnabledBox.IsOn = _cfg.OverlayLeftEnabled;
             RightEnabledBox.IsOn = _cfg.OverlayRightEnabled;
             ShowOriginalBox.IsOn = _cfg.OverlayShowOriginal;
-            ShowOwnMicBox.IsOn = _cfg.FeedShowOwn;
 
             LogSizeBox.Value = Math.Clamp(_cfg.LogFontSize, 8, 24);
+            LogEntriesBox.Value = Math.Clamp(_cfg.LogMaxEntries, 10, 1000);
             UiScaleBox.Value = Math.Clamp(_cfg.UiScale, 80, 250);
             MaxEntriesBox.Value = Math.Clamp(_cfg.OverlayMaxEntries, 1, 12);
             OverlayFontSizeBox.Value = Math.Clamp(_cfg.OverlayFontSize, 24, 160);
@@ -617,8 +629,8 @@ public sealed partial class MainPage : Page
             PosXRightBox.Value = Math.Clamp(_cfg.OverlayPosXRight, -2, 2);
             PosYRightBox.Value = Math.Clamp(_cfg.OverlayPosYRight, -2, 2);
             PosZRightBox.Value = Math.Clamp(_cfg.OverlayPosZRight, -2, 2);
-            GroqKeyBox.Password = _cfg.GroqApiKey;
-            GeminiKeyBox.Password = _cfg.GeminiApiKey;
+            GroqKeyBox.Text = _cfg.GroqApiKey;
+            GeminiKeyBox.Text = _cfg.GeminiApiKey;
             OpacitySlider.Value = Math.Clamp(_cfg.OverlayOpacity, 10, 100);
             OpacityValueLabel.Text = ((int)OpacitySlider.Value) + "%";
 
@@ -635,11 +647,16 @@ public sealed partial class MainPage : Page
         cb.SelectedIndex = 0;
     }
 
-    // FORK: bold the quick button matching the current target language.
+    // FORK: the quick buttons are ToggleButtons; the one matching the
+    // current target is checked, which renders it in the accent color,
+    // pressed in — the platform's "selected" look. The selected target
+    // is the transcription-only choice while the flag is on, else the
+    // real target language.
     private void RefreshTargetQuickButtons()
     {
+        var selected = _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage;
         foreach (var (button, code) in _targetQuickButtons)
-            button.FontWeight = code == _cfg.TargetLanguage ? FontWeights.Bold : FontWeights.Normal;
+            button.IsChecked = code == selected;
     }
 
     private void RefreshMics()
@@ -671,39 +688,85 @@ public sealed partial class MainPage : Page
     private void RepopulateFeed()
     {
         _feedItems.Clear();
-        foreach (var e in _engine.Feed.GetSnapshot().TakeLast(240))
+        _liveMicItem = _liveDesktopItem = null;
+        foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()))
             _feedItems.Add(ToView(e));
         ScrollFeedToBottom();
     }
 
-    private FeedItemView ToView(FeedEntry e)
+    // FORK: the log cap is a setting (Max log entries); the engine feed
+    // and this view both follow it.
+    private int LogCap() => Math.Clamp(_cfg.LogMaxEntries, 10, 1000);
+
+    private void TrimFeedItems()
+    {
+        var excess = _feedItems.Count - LogCap();
+        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(0);
+    }
+
+    private FeedItemView ToView(FeedEntry e, bool live = false)
     {
         var hasTranslation = e.Translation.Length > 0;
         return new FeedItemView
         {
-            Header = $"[{e.Timestamp:HH:mm:ss}] {(e.FromDesktop ? T("FeedIncoming") : T("FeedYou"))}",
+            Header = $"[{e.Timestamp:HH:mm:ss}] {(e.FromDesktop ? T("FeedIncoming") : T("FeedYou"))}" + (live ? " …" : ""),
             Transcription = FeedEntry.Bidi(e.Original),
             MainText = FeedEntry.Bidi(hasTranslation ? e.Translation : e.Original),
             Accent = e.FromDesktop ? IncomingAccent : OwnAccent,
             TranscriptionVisibility = _cfg.FeedShowTranscription && hasTranslation && e.Original.Length > 0
                 ? Visibility.Visible : Visibility.Collapsed,
+            IsLive = live,
         };
     }
 
     private void AddFeedEntry(FeedEntry entry)
     {
         _feedItems.Add(ToView(entry));
-        if (_feedItems.Count > 240)
-        {
-            // Drop the oldest 40; keep the view pinned to the end.
-            for (var i = 0; i < 40; i++) _feedItems.RemoveAt(0);
-        }
+        TrimFeedItems();
         if (_stickToBottom) ScrollFeedToBottom();
+    }
+
+    // FORK: live (interim) transcription — one provisional entry per
+    // side, dimmed with a trailing "…" while the utterance is in
+    // progress; its final clears it and lands as a normal entry.
+    private void UpdateLiveFeedItem(AppEngine.LiveFeedUpdate update)
+    {
+        var slot = update.FromDesktop ? _liveDesktopItem : _liveMicItem;
+        if (update.Entry == null)
+        {
+            if (slot != null) _feedItems.Remove(slot);
+            slot = null;
+        }
+        else
+        {
+            var view = ToView(update.Entry, live: true);
+            if (slot == null)
+            {
+                _feedItems.Add(view);
+                TrimFeedItems();
+            }
+            else
+            {
+                var idx = _feedItems.IndexOf(slot);
+                if (idx >= 0) _feedItems[idx] = view;
+                else _feedItems.Add(view);
+            }
+            slot = view;
+            if (_stickToBottom) ScrollFeedToBottom();
+        }
+        if (update.FromDesktop) _liveDesktopItem = slot; else _liveMicItem = slot;
     }
 
     private void ScrollFeedToBottom()
     {
-        DispatcherQueue.TryEnqueue(() => FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null));
+        // FORK: the new item is not measured yet when this runs, so
+        // ScrollableHeight is still the old height — scrolling to it
+        // lands one entry short, forever. Force layout first.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            FeedScroll.UpdateLayout();
+            FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null);
+        });
     }
 
     private void WireEngine()
@@ -719,6 +782,7 @@ public sealed partial class MainPage : Page
         _engine.MuteChanged += muted => DispatcherQueue.TryEnqueue(() =>
             MutedText.Text = muted ? T("MUTED") : "");
         _engine.Feed.EntryAdded += entry => DispatcherQueue.TryEnqueue(() => AddFeedEntry(entry));
+        _engine.LiveFeedUpdated += update => DispatcherQueue.TryEnqueue(() => UpdateLiveFeedItem(update));
 
         _updater.StatusChanged += msg => DispatcherQueue.TryEnqueue(() =>
         {
@@ -750,7 +814,7 @@ public sealed partial class MainPage : Page
 
     private void QuickButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button b && b.Tag is string code)
+        if (sender is ToggleButton b && b.Tag is string code)
         {
             SelectByCode(TargetCombo, code);
             RefreshTargetQuickButtons();

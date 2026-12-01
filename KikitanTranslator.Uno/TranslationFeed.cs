@@ -37,7 +37,12 @@ public sealed class TranslationFeed
 {
     private readonly List<FeedEntry> _entries = [];
     private readonly object _lock = new();
-    private const int MaxEntries = 200;
+
+    // FORK: the log cap (log_max_entries); AppEngine sets it from config.
+    // Default 200, the previous cap. Plain property, no config read here
+    // — this class stays a dumb container so the feed tests can compile
+    // it standalone.
+    public int MaxEntries { get; set; } = 200;
 
     public event Action<FeedEntry>? EntryAdded;
 

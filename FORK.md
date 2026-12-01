@@ -35,10 +35,15 @@ heap, working set, private bytes) from the same benchmark work.
   (same recognizers/translators/capture, chatbox + OSC outputs, mic fallback
   watcher, overlay process launch). Adds the translation feed as a plain
   `IOutput` (`Custom`) on both mic and desktop pipelines, and pushes feed
-  frames to the overlay through the `kikitan-feed` pipe.
-- `TranslationFeed.cs` — thread-safe in-memory ring buffer (200 entries,
-  like VRCT: no persistence). Incoming (desktop) speech only by default;
-  `feed_show_own` opts the user's own mic transcription back in.
+  frames to the overlay through the `kikitan-feed` pipe. Own mic is always
+  in the feed. The feed outputs also surface live (interim) transcription
+  through `LiveFeedUpdated` — one provisional entry per side, cleared when
+  its final lands; it never enters `TranslationFeed`, so the overlay never
+  renders half-finished text. The feed cap follows `log_max_entries`.
+- `TranslationFeed.cs` — thread-safe in-memory ring buffer (cap from
+  `log_max_entries`, default 200, like VRCT: no persistence). Own mic
+  and incoming speech are both in the feed now — the `feed_show_own`
+  opt-in is gone.
 - `FeedPipeWriter.cs` — JSON over a named MMF (`kikitan-pipe` is upstream's
   legacy single-message pipe; `kikitan-feed` is new and carries entries +
   overlay config).
@@ -47,7 +52,11 @@ heap, working set, private bytes) from the same benchmark work.
   settings) bound to the shared `AppConfig` (`%APPDATA%/Kikitan Translator/config.json`, same file as
   upstream), plus a live feed list: a virtualized `ItemsRepeater` with one
   entry per message (timestamp + speaker + transcription/translation lines,
-  incoming blue, own mic green), auto-scrolling while pinned to the end.
+  incoming blue, own mic green), auto-scrolling while pinned to the end
+  (the scroll is forced after layout, so it actually reaches the new
+  bottom instead of landing one entry short). In-progress speech shows as
+  one provisional entry per side, dimmed with a trailing "…" (Bing/Gemini
+  interims; Groq has none), replaced by the final when it lands.
   A ›/‹ chevron on the divider hides the feed (the log) so the settings
   take the whole window (and back). The chevron is a plain element, not a
   Button — a Button swallows PointerPressed for its own click handling,
@@ -57,27 +66,36 @@ heap, working set, private bytes) from the same benchmark work.
   One scrolling page of VRCT-style collapsible sections instead of tabs,
   split into three views in the same window: Main (Control, Send text,
   Languages — all start expanded), Overlay (Desktop, HMD, Left hand, Right
-  hand, Shared), and Settings (Voice, VRChat, API keys, Display — all start
+  hand, Shared — each a collapsed Expander), and Settings (Voice, VRChat, API keys, Display — all start
   collapsed), switched by a WinUI Pivot at
   the top of the left column (the Windows Phone metro pivot; each PivotItem
   holds its view's ScrollViewer, so no code reacts to the switch). Control holds Start/Stop
   and Send text; Languages holds the From dropdown, the To dropdown, and
-  the target-language quick buttons under it. Main also holds an Advanced
-  expander (starts collapsed) with the translate/transcription options as
-  ToggleSwitches — show transcription, translate my/incoming speech,
-  transcription only — moved out of the Settings Voice section so they
-  aren't buried. The Overlay pivot holds one section per overlay: Desktop
+  the target-language quick buttons under it. Main also holds the Advanced
+  options as plain ToggleSwitch rows — show transcription, translate
+  my/incoming speech — moved out of the Settings Voice section so they
+  aren't buried (no expander: the section is small). There is no
+  transcription-only toggle: "Transcription only" is a target language
+  instead, first in the To dropdown and last among the quick buttons;
+  picking it sets `SpeechToTextOnly`, and the real target language is
+  kept so the recognizers always have a language. The Overlay pivot holds one section per overlay: Desktop
   (enable toggle), HMD / Left hand / Right hand (each an enable toggle
   plus its own position X/Y/Z), and Shared (max entries, font size, width,
-  opacity, display sec, fadeout sec, show original text, show own mic in
-  feed). The VRChat checkboxes stay checkboxes in Settings. Start/Stop and Restart to
+  opacity, display sec, fadeout sec, show original transcription). Every
+  toggle sits on the right of its label (label wraps if the row is too
+  narrow). The VRChat checkboxes stay checkboxes in Settings. API keys are
+  plain text boxes, not password fields, so keys can be seen and pasted.
+  Display holds the log font size and the max log entries
+  (`log_max_entries`, 10–1000). Start/Stop and Restart to
   update use the system accent button style so the two actions users must
   notice stand out. Voice holds speech: From/
   recognizer/translator/mic (the To dropdown lives only in Languages,
   not duplicated here). The quick
   buttons switch the target language in one tap — Korean, Japanese,
-  Chinese, Arabic, Spanish, in that order — through the same path as the
-  To dropdown, with the active one bolded. A dropdown never changes on
+  Chinese, Arabic, Spanish, then Transcription only, in that order —
+  through the same path as the To dropdown. They are ToggleButtons: the
+  active one is checked, which renders it in the accent color, pressed
+  in. A dropdown never changes on
   mouse-wheel scroll unless its list is open, so scrolling the pane can't
   flip a setting the cursor passes over. UI language: `UiLanguage.cs`
   translates the whole UI into English, Korean, Japanese, Chinese, Arabic,
@@ -105,7 +123,9 @@ heap, working set, private bytes) from the same benchmark work.
   sends never drive it. The title bar shows the short build
   SHA from `version.txt`, so a stale build is visible at a glance.
 - `Languages.cs` — generated from upstream
-  `KikitanTranslator.Photino/UserInterface/src/util/constants.ts`.
+  `KikitanTranslator.Photino/UserInterface/src/util/constants.ts`, plus
+  the fork's "Transcription only" target first in the list
+  (`ConfigObject.TranscriptionOnlyTarget`).
 - `OscWatcher.cs` — copied from upstream Photino (mute detection), namespace
   adjusted.
 
@@ -119,11 +139,14 @@ heap, working set, private bytes) from the same benchmark work.
   `overlay_fadeout_duration_sec`, `overlay_pos_x/y/z_hmd/left/right`,
   `desktop_overlay_enabled`) plus Uno-only UI settings
   (`ui_scale`: window/control scale percent, applied live with no restart;
-  `log_font_size`). Unknown to upstream builds, which ignore extra
+  `log_font_size`; `log_max_entries`: how many entries the app log keeps,
+  10–1000, default 200). `TranscriptionOnlyTarget` ("transcription") is the
+  code for the transcription-only target. Unknown to upstream builds, which ignore extra
   JSON members. One-time migration on load: a config with the old single
   `overlay_anchor` + `overlay_pos_x/y/z` (and no per-anchor keys) enables
   that anchor and copies its position to all three anchors, so nothing
-  moves; the old keys are dropped on the next save.
+  moves; the old keys are dropped on the next save. `feed_show_own` is
+  gone — own mic is always in the feed.
 
 **`KikitanTranslator.Overlay`** — additive + small marked edits:
 
@@ -152,8 +175,15 @@ heap, working set, private bytes) from the same benchmark work.
   (`KikiVRCTan.exe`); VR overlay
   loop moved to a background thread so the desktop form runs alongside it.
 - `Form1.cs` — desktop overlay is a normal window now (title bar, taskbar
-  entry, 1280x720 centered): movable, minimizable, resizable, closeable.
-  Closing just hides it (the VR overlay lives in the same process, so the
+  entry): movable, minimizable, resizable, maximizable, closeable. The
+  feed frame is drawn at half the primary screen wide — sized to the
+  screen, never to the window (drawing at a fraction of the window made
+  it tiny) — and the window fits the frame, bottom edge staying put so
+  the feed grows upward as entries arrive; resizing snaps back to the
+  fit on the next frame, maximizing centers the frame. TopMost is
+  re-asserted on show and on activation (and after the layered-style
+  change, which could drop the topmost slot), so the overlay stays in
+  front. Closing just hides it (the VR overlay lives in the same process, so the
   process must stay up); the setting stays on in the host and feed frames
   will not pop it back open until the desktop overlay is toggled off and
   on again. The window starts hidden and appears on the first feed frame,

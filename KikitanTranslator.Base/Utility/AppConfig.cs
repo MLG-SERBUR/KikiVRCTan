@@ -73,6 +73,12 @@ public class ConfigObject : INotifyPropertyChanged
 
     [JsonProperty("target_language")] private string _targetLanguage = "ja";
 
+    // FORK: transcription-only is a target language now, not a toggle.
+    // Picking it sets SpeechToTextOnly (see the TargetCombo handler);
+    // TargetLanguage itself always stays a real language, so the
+    // recognizers never see this code.
+    public const string TranscriptionOnlyTarget = "transcription";
+
     [JsonIgnore]
     public string TargetLanguage
     {
@@ -658,23 +664,6 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
-    // FORK: include the user's own microphone transcription in the feed.
-    // Default false: feed shows incoming (desktop) speech only, like VRCT.
-    [JsonProperty("feed_show_own")] private bool _feedShowOwn = false;
-
-    [JsonIgnore]
-    public bool FeedShowOwn
-    {
-        get => _feedShowOwn;
-        set
-        {
-            if (_feedShowOwn != value)
-            {
-                _feedShowOwn = value;
-                OnPropertyChanged();
-            }
-        }
-    }
     // FORK: show the original transcription alongside the translation in the
     // app log. Default true.
     [JsonProperty("feed_show_transcription")] private bool _feedShowTranscription = true;
@@ -722,6 +711,23 @@ public class ConfigObject : INotifyPropertyChanged
             if (_logFontSize != value)
             {
                 _logFontSize = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+    // FORK: how many entries the app log keeps (engine feed + log view).
+    // Default 200, the previous engine cap.
+    [JsonProperty("log_max_entries")] private int _logMaxEntries = 200;
+
+    [JsonIgnore]
+    public int LogMaxEntries
+    {
+        get => _logMaxEntries;
+        set
+        {
+            if (_logMaxEntries != value)
+            {
+                _logMaxEntries = value;
                 OnPropertyChanged();
             }
         }

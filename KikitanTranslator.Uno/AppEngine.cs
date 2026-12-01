@@ -23,6 +23,15 @@ public sealed class AppEngine : IDisposable
 {
     public TranslationFeed Feed { get; } = new();
 
+    // FORK: live (interim) transcription for the app log. Kikitan calls
+    // outputs with final=false for interims (Bing/Gemini; Groq has none),
+    // so the mic/desktop feed outputs surface the in-progress utterance
+    // here; its final clears it. The entry is view-only — it never
+    // enters TranslationFeed, so the overlay never renders half-finished
+    // text. Entry null = that side's utterance finished.
+    public sealed record LiveFeedUpdate(bool FromDesktop, FeedEntry? Entry);
+    public event Action<LiveFeedUpdate>? LiveFeedUpdated;
+
     public event Action<string>? StatusChanged;
     public event Action<bool>? MuteChanged;
 
@@ -75,6 +84,7 @@ public sealed class AppEngine : IDisposable
         // to trigger a pipe write (and overlay.Show()) with nothing new in it.
         Feed.EntryAdded += e => { if (e.FromDesktop) PushFeedToOverlay(); };
         AppConfig.OnUpdate += OnConfigUpdated;
+        SyncLogCap();
 
         try
         {
@@ -147,8 +157,15 @@ public sealed class AppEngine : IDisposable
         });
     }
 
+    // FORK: the log cap follows the Max log entries setting immediately
+    // (no debounce — it is just an int); the overlay push below still
+    // debounces. Called at startup and on every config change.
+    private void SyncLogCap() =>
+        Feed.MaxEntries = Math.Clamp(AppConfig.ConfigObject.LogMaxEntries, 10, 1000);
+
     private void OnConfigUpdated()
     {
+        SyncLogCap();
         // Debounce: a trackbar drag fires many updates; restart once it settles.
         _restartDebounce?.Dispose();
         _restartDebounce = new System.Threading.Timer(_ =>
@@ -236,9 +253,22 @@ public sealed class AppEngine : IDisposable
                 // still send, so muting mid-utterance doesn't kill them.
                 () => !(cfg.DisableWhenMuted && _isMuted),
                 chatbox == null ? null : typing => chatbox.SetTyping(typing));
-            // FORK: feed is incoming-only by default (like VRCT); own mic only when enabled.
-            if (cfg.FeedShowOwn)
-                _microphoneKikitan.AddOutput(new Custom((r, t, f) => { if (f) Feed.Add(false, r, t); }, false));
+            // FORK: own mic is always in the feed now (no toggle). The
+            // interim branch feeds the live log entry; the final clears
+            // it and lands as a normal entry.
+            _microphoneKikitan.AddOutput(new Custom((r, t, f) =>
+            {
+                if (f)
+                {
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(false, null));
+                    Feed.Add(false, r, t);
+                }
+                else
+                {
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(false,
+                        new FeedEntry { Timestamp = DateTime.Now, FromDesktop = false, Original = r, Translation = t }));
+                }
+            }, false));
 
             if (chatbox != null)
             {
@@ -262,7 +292,20 @@ public sealed class AppEngine : IDisposable
             };
 
             _desktopKikitan = new Kikitan(rDesktop, _translator, errorHandler, true);
-            _desktopKikitan.AddOutput(new Custom((r, t, f) => { if (f) Feed.Add(true, r, t); }, false));
+            // FORK: same live/final split as the mic side (see above).
+            _desktopKikitan.AddOutput(new Custom((r, t, f) =>
+            {
+                if (f)
+                {
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true, null));
+                    Feed.Add(true, r, t);
+                }
+                else
+                {
+                    LiveFeedUpdated?.Invoke(new LiveFeedUpdate(true,
+                        new FeedEntry { Timestamp = DateTime.Now, FromDesktop = true, Original = r, Translation = t }));
+                }
+            }, false));
             if (cfg.SendUserData) _desktopKikitan.AddOutput(new OSC("/desktop"));
             _desktopKikitan.Start();
         }
@@ -327,9 +370,9 @@ public sealed class AppEngine : IDisposable
             return;
         }
 
-        // Same outputs as the mic pipeline: feed only when opted in, OSC
+        // Same outputs as the mic pipeline: feed (always on now), OSC
         // user data, chatbox (which also clears the typing indicator).
-        if (cfg.FeedShowOwn) Feed.Add(false, text, translated);
+        Feed.Add(false, text, translated);
         if (cfg.SendUserData) new OSC("/microphone").Send(text, translated, true);
         if (cfg.SendToChatbox) ManualChatbox.Send(text, translated, true);
     }

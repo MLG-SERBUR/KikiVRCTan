@@ -2,6 +2,8 @@
 // KikitanTranslator.Photino/UserInterface/src/util/constants.ts (upstream).
 // Regenerate if upstream adds languages.
 
+using KikitanTranslator.Utility;
+
 namespace KikitanTranslator.Uno;
 
 public static class Languages
@@ -38,6 +40,10 @@ public static class Languages
 
     public static readonly (string Code, string Name)[] Target =
     [
+        // FORK: transcription-only is a target, not a toggle — first in
+        // the list. Picking it sets SpeechToTextOnly (MainPage); the code
+        // itself is never a recognizer or translator language.
+        (ConfigObject.TranscriptionOnlyTarget, "Transcription only"),
         ("en", "English"),
         ("ja", "Japanese"),
         ("ar", "Arabic"),
