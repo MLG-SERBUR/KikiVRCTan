@@ -128,8 +128,21 @@ public sealed partial class MainPage : Page
     // FORK: the provisional live entries (one per side); see UpdateLiveFeedItem.
     private FeedItemView? _liveMicItem;
     private FeedItemView? _liveDesktopItem;
-    private readonly DispatcherTimer _typingTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private readonly DispatcherTimer _sendClearTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    // FORK: manual (typed) typing indicator state. The clear runs on a
+    // thread-pool timer, not a DispatcherTimer: the 5s idle clear and the
+    // 1s post-send re-clear both ran on DispatcherTimers, and the typed
+    // indicator still took ~15s to clear while the speech one (cleared
+    // directly from the recognizer thread) cleared promptly — so the
+    // clear no longer depends on the UI dispatcher. The callback touches
+    // no UI element, only these fields and the OSC send; the UI thread
+    // owns the keystroke/send side. The clear also repeats: one false
+    // can be lost or arrive before VRChat re-shows the indicator when
+    // the message lands, so false goes out every 500ms for a few
+    // seconds after a clear.
+    private DateTime _lastManualKeystroke = DateTime.MinValue;
+    private bool _manualTypingOn;
+    private DateTime _manualClearUntil = DateTime.MinValue;
+    private readonly System.Threading.Timer _manualTypingTimer;
     private readonly Updater _updater = new();
     private readonly List<(ToggleButton Button, string Code)> _targetQuickButtons = [];
     private readonly List<ComboBox> _sourceCombos = [];
@@ -158,8 +171,7 @@ public sealed partial class MainPage : Page
         this.InitializeComponent();
         UpdateSettingsContentWidth();
 
-        _typingTimer.Tick += (_, _) => StopTypingIndicator();
-        _sendClearTimer.Tick += (_, _) => ResendTypingFalse();
+        _manualTypingTimer = new System.Threading.Timer(_ => CheckManualTypingClear(), null, 500, 500);
         FeedList.ItemsSource = _feedItems;
         FeedScroll.SizeChanged += (_, _) => UpdateFeedViewportWidth();
         FeedScroll.ViewChanged += (_, _) =>
@@ -172,9 +184,8 @@ public sealed partial class MainPage : Page
         };
         this.Unloaded += (_, _) =>
         {
+            _manualTypingTimer.Dispose();
             StopTypingIndicator();
-            _typingTimer.Stop();
-            _sendClearTimer.Stop();
         };
 
         _uiLang = UiLanguage.Resolve(_cfg.UiLanguage);
@@ -923,21 +934,23 @@ public sealed partial class MainPage : Page
         _engine.ManualTranslate(text);
         ManualBox.Text = "";
         ManualBox.Focus(FocusState.Programmatic);
-        // FORK: re-clear 1s later, once the message has landed, in case
-        // VRChat re-showed the indicator on message arrival.
-        _sendClearTimer.Stop();
-        _sendClearTimer.Start();
+        // FORK: StopTypingIndicator (above) starts the repeat-clear
+        // window, so a false keeps going out for a few seconds after
+        // the send — covering the message landing late and VRChat
+        // re-showing the indicator on arrival.
     }
 
     // FORK: typing indicator while composing in the Send box. True on
-    // character keystrokes only (see IsTypingKey); the 5s idle timer clears
-    // it when typing stops, so VRChat never shows a stuck indicator. Works
-    // without Start (plain OSC).
+    // character keystrokes only (see IsTypingKey); the idle check clears
+    // it 5s after the last keystroke, so VRChat never shows a stuck
+    // indicator. Works without Start (plain OSC). Starting to type again
+    // also ends any repeat-clear window from the last send/clear.
     private void OnManualBoxTyped()
     {
         _engine.SetTyping(true);
-        _typingTimer.Stop();
-        _typingTimer.Start();
+        _manualTypingOn = true;
+        _lastManualKeystroke = DateTime.UtcNow;
+        _manualClearUntil = DateTime.MinValue;
     }
 
     private static bool IsTypingKey(KeyRoutedEventArgs e)
@@ -978,18 +991,33 @@ public sealed partial class MainPage : Page
         catch { return false; }
     }
 
-    // FORK: belt and braces — clear typing again 1s after a send, once the
-    // message has landed. Skipped if the user already started typing the
-    // next message.
-    private void ResendTypingFalse()
+    // FORK: idle check for the typed indicator, on the thread-pool timer
+    // (see _manualTypingTimer). 5s after the last keystroke the indicator
+    // clears, then false keeps going out for a few seconds in case one
+    // was lost or VRChat re-showed the indicator when the message
+    // landed. Typing again ends the window (see OnManualBoxTyped), so a
+    // stale false can never fire while composing.
+    private void CheckManualTypingClear()
     {
-        _sendClearTimer.Stop();
-        if (ManualBox.Text.Length == 0) _engine.SetTyping(false);
+        var now = DateTime.UtcNow;
+        if (_manualTypingOn && now - _lastManualKeystroke > TimeSpan.FromSeconds(5))
+        {
+            ClearManualTyping();
+        }
+        else if (!_manualTypingOn && now < _manualClearUntil)
+        {
+            _engine.SetTyping(false);
+        }
     }
 
-    private void StopTypingIndicator()
+    // FORK: one clear of the typed indicator, starting the repeat window.
+    // Called from the idle check, from a send, and when the box empties.
+    private void ClearManualTyping()
     {
-        _typingTimer.Stop();
+        _manualTypingOn = false;
+        _manualClearUntil = DateTime.UtcNow.AddSeconds(6);
         _engine.SetTyping(false);
     }
+
+    private void StopTypingIndicator() => ClearManualTyping();
 }

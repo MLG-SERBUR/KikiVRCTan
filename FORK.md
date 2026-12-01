@@ -122,8 +122,15 @@ heap, working set, private bytes) from the same benchmark work.
   mic pipeline isn't running), and typing in it shows the VRChat typing
   indicator, cleared 5s after the last keystroke or on send. The indicator
   is keystrokes-only — speech output never sends it — and only character
-  keys trigger it (Backspace, Delete, arrows, Enter never do); a second
-  clear goes out 1s after each send. Speech typing is driven separately by
+  keys trigger it (Backspace, Delete, arrows, Enter never do). The clear
+  runs on a thread-pool timer, not a `DispatcherTimer`: the old 5s idle
+  clear and 1s post-send re-clear both ran on `DispatcherTimer`s and the
+  typed indicator still took ~15s to clear while the speech one (cleared
+  directly from the recognizer thread) cleared promptly, so the clear no
+  longer depends on the UI dispatcher — and it repeats, false going out
+  every 500ms for 6s after a clear, so one lost false or a VRChat re-show
+  when the message lands can't hold the indicator. Typing again ends the
+  repeat window. Speech typing is driven separately by
   the mic pipeline: true on interim, false the moment the mic final
   arrives — before translation, so a slow translator can't hold the
   indicator — and on a 3s interim-idle timeout if the final is late (a
