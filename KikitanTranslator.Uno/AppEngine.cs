@@ -362,19 +362,20 @@ public sealed class AppEngine : IDisposable
         });
     }
 
-    // FORK: typed text to translate directly. With the mic pipeline running
-    // it goes through Kikitan (same translator, chatbox, feed, and OSC
-    // outputs as speech), bypassing the mute gate, so it works while muted.
-    // Without it — engine stopped, or "Translate my speech" off — it
-    // translates standalone on a background thread and dispatches to the
-    // same outputs directly, so no Start is needed to send text.
-    // Returns false only on blank text; standalone translation runs async,
-    // so true means accepted, not yet sent.
+    // FORK: typed text to send. With the mic pipeline running it goes
+    // through Kikitan (same translator, chatbox, feed, and OSC outputs as
+    // speech), bypassing the mute gate, so it works while muted. Without
+    // it — engine stopped, or "Translate my speech" off — it goes
+    // standalone on a background thread and dispatches to the same outputs
+    // directly, so no Start is needed to send text. With "Translate my
+    // speech" off the text goes out verbatim (no translation); otherwise
+    // it is translated. Returns false only on blank text; standalone runs
+    // async, so true means accepted, not yet sent.
     public bool ManualTranslate(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
         text = text.Trim();
-        if (_microphoneKikitan != null)
+        if (_microphoneKikitan != null && AppConfig.ConfigObject.MicTranslation)
         {
             _microphoneKikitan.ManualTranslate(text);
             return true;
@@ -386,6 +387,18 @@ public sealed class AppEngine : IDisposable
     private void ManualTranslateStandalone(string text)
     {
         var cfg = AppConfig.ConfigObject;
+        // FORK: "translate my speech" off = the Send box is a plain
+        // chatbox: typed text goes out verbatim, with no translation and
+        // no "(original)" suffix. Same outputs as a translated send (feed,
+        // OSC user data, chatbox), with an empty translation like the
+        // transcription-only path.
+        if (!cfg.MicTranslation)
+        {
+            Feed.Add(false, text, "");
+            if (cfg.SendUserData) new OSC("/microphone").Send(text, "", true);
+            if (cfg.SendToChatbox) ManualChatbox.SendVerbatim(text);
+            return;
+        }
         string? translated;
         if (cfg.SpeechToTextOnly)
         {

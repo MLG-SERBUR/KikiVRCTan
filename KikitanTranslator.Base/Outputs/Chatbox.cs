@@ -49,6 +49,22 @@ public class Chatbox : IOutput
         }
     }
 
+    // FORK: verbatim send — the message goes out exactly as given, with no
+    // translation and no "(original)" suffix. Used for typed text when
+    // "translate my speech" is off: the Send box is a plain chatbox then.
+    public void SendVerbatim(string text)
+    {
+        try
+        {
+            OscChatbox.SendMessage(text, true);
+            Log.Debug($"[OSC]  Chatbox verbatim send completed: chars={text.Length}");
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error sending OSC message! Reason: {e}");
+        }
+    }
+
     // FORK: in the chatbox, inline parentheses around RTL text break the bidi
     // ordering. When either side is RTL, put the transcription on its own
     // line instead, no parentheses.

@@ -117,10 +117,13 @@ heap, working set, private bytes) from the same benchmark work.
   the one in Voice, and on a true first run it defaults to the UI
   language (Spanish maps to es-ES, the Source list has no plain "es").
   Layout stays left-to-right in all languages; changing the UI language
-  restarts the engine like any other setting change. The Send text box translates typed text
-  directly: no Start needed (standalone translation in `AppEngine` when the
+  restarts the engine like any other setting change. The Send text box sends typed text
+  directly: no Start needed (standalone in `AppEngine` when the
   mic pipeline isn't running), and typing in it shows the VRChat typing
-  indicator, cleared 5s after the last keystroke or on send. The indicator
+  indicator, cleared 5s after the last keystroke or on send. When
+  "Translate my speech" is off the typed text goes out verbatim — no
+  translation, no "(original)" suffix (`Chatbox.SendVerbatim`); when it
+  is on, the text is translated as before. The indicator
   is keystrokes-only — speech output never sends it — and only character
   keys trigger it (Backspace, Delete, arrows, Enter never do). The clear
   runs on a thread-pool timer, not a `DispatcherTimer`: the old 5s idle
