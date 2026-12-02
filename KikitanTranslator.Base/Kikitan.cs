@@ -32,6 +32,15 @@ public class Kikitan : IDisposable
     private bool _utteranceStarted;
     private string _lastInterim = "";
     private bool _cutOff;
+    // FORK: true once any interim for the current utterance arrived while
+    // the gate was closed. A final for muted-period audio can arrive after
+    // the gate reopens (unmute) — the gate check at final time would pass
+    // it — so this flag, not the current gate state, decides whether the
+    // final goes out. Cleared only by an interim that passes the gate
+    // (a clean utterance starting after the reopen), never by a final:
+    // Groq sends an empty final at speech-end before the real transcript
+    // final, and that empty final must not clear it.
+    private bool _utteranceMuted;
     // FORK: set by ManualTranslate. Typed text is an explicit user action,
     // not mic input, so it bypasses the mute gate and leaves mic utterance
     // state (including a pending cut-off suppression) untouched.
@@ -101,9 +110,14 @@ public class Kikitan : IDisposable
         // the gate closes cuts the utterance off: the last good interim is
         // finalized immediately (mute = done talking) and the recognizer's
         // later final for that utterance is suppressed, so speech after the
-        // mute never rides along in it. An interim after the gate reopens
-        // starts a new utterance, even if the recognizer has not segmented
-        // yet. Utterances that never passed the gate are still dropped.
+        // mute never rides along in it. Any interim arriving while the gate
+        // is closed also marks the utterance muted (_utteranceMuted): its
+        // final is dropped even if it arrives after the gate reopens, so
+        // audio captured while muted (e.g. someone else's voice echoing
+        // into the mic) can never leak out on unmute. An interim after the
+        // gate reopens starts a new utterance, even if the recognizer has
+        // not segmented yet. Utterances that never passed the gate are
+        // still dropped.
         bool gateOpen = _shouldProcess == null || _shouldProcess();
         bool isManual = false;
         if (!final)
@@ -112,21 +126,25 @@ public class Kikitan : IDisposable
             {
                 if (!gateOpen)
                 {
+                    _utteranceMuted = true;
                     Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
                     return;
                 }
                 _cutOff = false;
+                _utteranceMuted = false;
                 _utteranceStarted = true;
                 if (text.Length > 0) _lastInterim = text;
             }
             else if (gateOpen)
             {
+                _utteranceMuted = false;
                 _utteranceStarted = true;
                 if (text.Length > 0) _lastInterim = text;
             }
             else if (_utteranceStarted)
             {
                 _cutOff = true;
+                _utteranceMuted = true;
                 _utteranceStarted = false;
                 var cutoff = _lastInterim;
                 _lastInterim = "";
@@ -140,6 +158,7 @@ public class Kikitan : IDisposable
             }
             else
             {
+                _utteranceMuted = true;
                 Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
                 return;
             }
@@ -154,6 +173,18 @@ public class Kikitan : IDisposable
                 {
                     _cutOff = false;
                     Log.Debug($"[KKTN] Final suppressed after gate cut-off: desktop={_isLoopback}");
+                    return;
+                }
+                if (_utteranceMuted)
+                {
+                    // FORK: the utterance's audio was captured while the gate
+                    // was closed — drop the final even though the gate is open
+                    // now. Do not clear the flag here: Groq sends an empty
+                    // final at speech-end before the real transcript final,
+                    // and that empty final must not clear it. Only an interim
+                    // passing the gate (a clean utterance after the reopen)
+                    // clears it.
+                    Log.Debug($"[KKTN] Final dropped: utterance was muted: desktop={_isLoopback}");
                     return;
                 }
                 if (!_utteranceStarted && !gateOpen)

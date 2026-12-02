@@ -179,6 +179,19 @@ heap, working set, private bytes) from the same benchmark work.
   exponential backoff 2s → 4s → 8s → 16s → 30s, attempt counter reset
   on a successful connect, and the attempt + delay reported in the
   status text. A deliberate stop never restarts.
+- `Kikitan.cs`: the mic mute gate ("disable when muted") is decided by
+  the utterance, not by the moment the final arrives. Any interim that
+  arrives while the gate is closed marks the utterance muted
+  (`_utteranceMuted`), and its final is dropped even if it arrives after
+  the user unmutes — otherwise audio captured while muted (e.g. someone
+  else's voice echoing into the mic) leaked out on unmute, because the
+  gate check at final time saw the gate open. Only an interim passing
+  the gate (a clean utterance starting after the reopen) clears the
+  flag, never a final: Groq sends an empty final at speech-end before
+  the real transcript final, and that empty final must not clear it.
+  Muting mid-utterance still cuts it off at the last good interim and
+  the in-flight translation still sends; typed text bypasses the gate
+  (explicit user action, works while muted).
 
 **`KikitanTranslator.Overlay`** — additive + small marked edits:
 
