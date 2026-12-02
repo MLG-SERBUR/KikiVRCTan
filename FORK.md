@@ -46,7 +46,16 @@ heap, working set, private bytes) from the same benchmark work.
   opt-in is gone.
 - `FeedPipeWriter.cs` — JSON over a named MMF (`kikitan-pipe` is upstream's
   legacy single-message pipe; `kikitan-feed` is new and carries entries +
-  overlay config).
+  overlay config). The config carries `running` (the engine state): the
+  overlay only shows while it is true. Stop pushes a false frame that
+  hides everything, and while stopped a typed message or a settings
+  tweak can't pop an overlay open; Start re-shows it if the feed has
+  entries, so a settings restart doesn't leave it hidden. The desktop
+  overlay also stays closed while SteamVR is running when
+  `desktop_overlay_hide_when_steamvr` is on (default true, like upstream
+  kikitan) — checked fresh on every push via the `vrserver` process, so
+  starting/stopping SteamVR mid-session takes effect on the next frame.
+  The toggle is in the Desktop overlay section.
 - `MainPage.xaml` + `MainPage.xaml.cs` — settings UI (languages,
   recognizer/translator, mic, VRChat/chatbox options, API keys, overlay
   settings) bound to the shared `AppConfig` (`%APPDATA%/Kikitan Translator/config.json`, same file as

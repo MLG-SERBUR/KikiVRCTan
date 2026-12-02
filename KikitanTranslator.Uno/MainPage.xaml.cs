@@ -491,6 +491,7 @@ public sealed partial class MainPage : Page
         DisableWhenMutedBox.Content = T("Disable when muted");
         SendUserDataBox.Content = T("Send user data (OSC)");
         DesktopOverlayLabel.Text = T("Desktop overlay");
+        DesktopOverlayHideWhenSteamVrLabel.Text = T("Hide when SteamVR is active");
         HmdEnabledLabel.Text = T("Enabled");
         LeftEnabledLabel.Text = T("Enabled");
         RightEnabledLabel.Text = T("Enabled");
@@ -560,6 +561,7 @@ public sealed partial class MainPage : Page
         WireCheck(DisableWhenMutedBox, v => _cfg.DisableWhenMuted = v);
         WireCheck(SendUserDataBox, v => _cfg.SendUserData = v);
         WireCheck(DesktopOverlayBox, v => _cfg.DesktopOverlayEnabled = v);
+        WireCheck(DesktopOverlayHideWhenSteamVrBox, v => _cfg.DesktopOverlayHideWhenSteamVr = v);
         WireCheck(HmdEnabledBox, v => _cfg.OverlayHmdEnabled = v);
         WireCheck(LeftEnabledBox, v => _cfg.OverlayLeftEnabled = v);
         WireCheck(RightEnabledBox, v => _cfg.OverlayRightEnabled = v);
@@ -679,6 +681,7 @@ public sealed partial class MainPage : Page
             DisableWhenMutedBox.IsChecked = _cfg.DisableWhenMuted;
             SendUserDataBox.IsChecked = _cfg.SendUserData;
             DesktopOverlayBox.IsOn = _cfg.DesktopOverlayEnabled;
+            DesktopOverlayHideWhenSteamVrBox.IsOn = _cfg.DesktopOverlayHideWhenSteamVr;
             HmdEnabledBox.IsOn = _cfg.OverlayHmdEnabled;
             LeftEnabledBox.IsOn = _cfg.OverlayLeftEnabled;
             RightEnabledBox.IsOn = _cfg.OverlayRightEnabled;

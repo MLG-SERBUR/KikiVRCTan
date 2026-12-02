@@ -34,6 +34,9 @@ public sealed class FeedPipeConfig
 {
     [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
     [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
+    // FORK: the engine is running (mirrors FeedPipeWriter.cs). False hides
+    // everything — the host pushes a false frame on Stop.
+    [JsonProperty("running")] public bool Running { get; set; } = true;
     // FORK: one VR overlay per anchor, each independently enabled, each
     // with its own position (was a single shared anchor + posX/Y/Z).
     [JsonProperty("hmdEnabled")] public bool HmdEnabled { get; set; } = true;

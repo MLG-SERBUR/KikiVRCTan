@@ -309,6 +309,17 @@ public class OverlayServer
 
     private void SendFeed(FeedPipeState state)
     {
+        // FORK: the engine is stopped — hide everything and render
+        // nothing. The host pushes this frame on Stop, and while stopped,
+        // so a typed message or a settings tweak can't pop an overlay open.
+        if (!state.Config.Running)
+        {
+            if (_desktop && _form != null) _form.HideDesktopOverlay();
+            if (_vr)
+                foreach (var vr in _vrOverlays) vr?.HideFeed();
+            Console.WriteLine("Engine stopped — overlays hidden.");
+            return;
+        }
         if (_desktop && _form != null)
         {
             if (state.Config.DesktopOverlay)

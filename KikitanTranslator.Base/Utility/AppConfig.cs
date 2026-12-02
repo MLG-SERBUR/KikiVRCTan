@@ -664,6 +664,25 @@ public class ConfigObject : INotifyPropertyChanged
         }
     }
 
+    // FORK: hide the desktop overlay while SteamVR is running — the VR
+    // overlays cover it then, so the desktop window is redundant.
+    // Default true (upstream kikitan behaves this way too).
+    [JsonProperty("desktop_overlay_hide_when_steamvr")] private bool _desktopOverlayHideWhenSteamVr = true;
+
+    [JsonIgnore]
+    public bool DesktopOverlayHideWhenSteamVr
+    {
+        get => _desktopOverlayHideWhenSteamVr;
+        set
+        {
+            if (_desktopOverlayHideWhenSteamVr != value)
+            {
+                _desktopOverlayHideWhenSteamVr = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     // Seconds each overlay stays visible after the last update; 0 = always show.
     // FORK: per-anchor (was a single shared overlay_display_duration_sec).
     [JsonProperty("overlay_display_duration_sec_desktop")] private int _overlayDisplayDurationSecDesktop = 0;

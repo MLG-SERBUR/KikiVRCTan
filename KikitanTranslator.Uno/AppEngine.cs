@@ -200,7 +200,13 @@ public sealed class AppEngine : IDisposable
             RightEnabled = cfg.OverlayRightEnabled,
             // FORK: overlay messages carry no timestamp (log feed still has them).
             ShowTimestamps = false,
-            DesktopOverlay = cfg.DesktopOverlayEnabled,
+            // FORK: the desktop overlay stays closed while SteamVR is
+            // running (when the setting is on) — the VR overlays cover it.
+            // Checked fresh on every push, so starting/stopping SteamVR
+            // mid-session takes effect on the next feed frame.
+            DesktopOverlay = cfg.DesktopOverlayEnabled
+                && !(cfg.DesktopOverlayHideWhenSteamVr && IsSteamVrActive()),
+            Running = _running,
             Desktop = AnchorConfig(cfg.OverlayFontSizeDesktop, cfg.OverlayMaxEntriesDesktop, cfg.OverlayWidthCmDesktop, cfg.OverlayOpacityDesktop, cfg.OverlayDisplayDurationSecDesktop, cfg.OverlayFadeoutDurationSecDesktop, cfg.OverlayShowOriginalDesktop),
             Hmd = AnchorConfig(cfg.OverlayFontSizeHmd, cfg.OverlayMaxEntriesHmd, cfg.OverlayWidthCmHmd, cfg.OverlayOpacityHmd, cfg.OverlayDisplayDurationSecHmd, cfg.OverlayFadeoutDurationSecHmd, cfg.OverlayShowOriginalHmd),
             Left = AnchorConfig(cfg.OverlayFontSizeLeft, cfg.OverlayMaxEntriesLeft, cfg.OverlayWidthCmLeft, cfg.OverlayOpacityLeft, cfg.OverlayDisplayDurationSecLeft, cfg.OverlayFadeoutDurationSecLeft, cfg.OverlayShowOriginalLeft),
@@ -216,6 +222,11 @@ public sealed class AppEngine : IDisposable
             PosZRight = cfg.OverlayPosZRight,
         };
     }
+
+    // FORK: SteamVR is up when its server process runs (same check the
+    // overlay process uses to decide whether to start OpenVR).
+    private static bool IsSteamVrActive()
+        => Process.GetProcessesByName("vrserver").Length > 0;
 
     private void PushFeedToOverlay()
     {
@@ -335,6 +346,11 @@ public sealed class AppEngine : IDisposable
 
         _running = true;
         StatusChanged?.Invoke("Running");
+        // FORK: a restart (config change) stops then starts — re-show the
+        // overlay with the feed so far, so a settings tweak doesn't leave
+        // it hidden until the next message. Nothing to show on a fresh
+        // start with an empty feed, so don't push an empty window.
+        if (Feed.GetSnapshot().Length > 0) PushFeedToOverlay();
     }
 
     // FORK: recognizer connect/disconnect was invisible in the status text
@@ -458,6 +474,10 @@ public sealed class AppEngine : IDisposable
         _desktopKikitan = null;
         _running = false;
         StatusChanged?.Invoke("Stopped");
+        // FORK: the overlay is only active while started — push the
+        // stopped frame so the overlay process hides it now, instead of
+        // leaving the last frame up.
+        PushFeedToOverlay();
     }
 
     public void RestartIfRunning()

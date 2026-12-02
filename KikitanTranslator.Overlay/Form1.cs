@@ -252,6 +252,21 @@ public partial class Form1 : Form
         Invoke(RebuildBackBuffer);
     }
 
+    // FORK: hide the window without forgetting a user close (the engine
+    // stopped — it comes back on the next frame after Start, unless the
+    // user closed it). Unlike DisableDesktopOverlay, which is for the
+    // desktop overlay setting being turned off.
+    public void HideDesktopOverlay()
+    {
+        // Called from the feed-reader thread; marshal to the UI thread.
+        Invoke(() =>
+        {
+            _allowVisible = false;
+            Hide();
+            ClearImage();
+        });
+    }
+
     // FORK: the host turned the desktop overlay off. Hide the window and
     // forget a user close, so turning it back on re-shows it. (The
     // duration-expiry path uses ClearImage instead, which leaves the

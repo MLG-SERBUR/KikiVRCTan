@@ -35,6 +35,11 @@ public sealed class FeedPipeConfigDto
 {
     [JsonProperty("showTimestamps")] public bool ShowTimestamps { get; set; } = true;
     [JsonProperty("desktopOverlay")] public bool DesktopOverlay { get; set; } = true;
+    // FORK: the engine is running. The overlay only shows while this is
+    // true — a stopped engine pushes a false frame (on Stop) that hides
+    // everything, so a typed message or a settings tweak can't pop the
+    // overlay open while stopped.
+    [JsonProperty("running")] public bool Running { get; set; } = true;
     // FORK: one VR overlay per anchor, each independently enabled, each
     // with its own position (was a single shared anchor + posX/Y/Z).
     [JsonProperty("hmdEnabled")] public bool HmdEnabled { get; set; } = true;
