@@ -121,17 +121,22 @@ public partial class Form1 : Form
         }
     }
     
-    // FORK: the drawn size of the current frame. Half the primary
-    // screen wide — big enough to read at a glance — and, crucially,
-    // sized to the SCREEN, never to the window: the windowed overlay
-    // drew at Width/4 of a 1280 window, so the feed came out tiny
-    // inside a mostly empty window.
+    // FORK: the drawn size of the current frame. The frame is
+    // content-width now (FeedRenderer shrinks the desktop PNG to the
+    // longest line), so draw it at a fixed scale — half the screen per
+    // MaxCanvasWidth of canvas — instead of forcing half-screen wide.
+    // Short text gets a narrow window; long text still caps at half the
+    // screen. The text stays the same on-screen size either way (same
+    // scale factor). The scale also fits a wider-than-max image (legacy
+    // 4000px frames) to half the screen, so those still cap there.
     private Size DrawnSize()
     {
         if (img == null) return Size.Empty;
-        int w = (Screen.PrimaryScreen?.Bounds.Width ?? 1920) / 2;
-        int h = (int)Math.Round((double)img.Height * w / img.Width);
-        return new Size(Math.Max(1, w), Math.Max(1, h));
+        int maxW = (Screen.PrimaryScreen?.Bounds.Width ?? 1920) / 2;
+        double scale = Math.Min((double)maxW / FeedRenderer.MaxCanvasWidth, (double)maxW / img.Width);
+        int w = Math.Max(1, (int)Math.Round(img.Width * scale));
+        int h = Math.Max(1, (int)Math.Round(img.Height * scale));
+        return new Size(w, h);
     }
 
     private void RebuildBackBuffer()

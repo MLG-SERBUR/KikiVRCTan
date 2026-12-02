@@ -55,7 +55,18 @@ heap, working set, private bytes) from the same benchmark work.
   `desktop_overlay_hide_when_steamvr` is on (default true, like upstream
   kikitan) — checked fresh on every push via the `vrserver` process, so
   starting/stopping SteamVR mid-session takes effect on the next frame.
-  The toggle is in the Desktop overlay section.
+  The toggle is in the Desktop overlay section. The desktop frame
+  shrinks to content: `FeedRenderer.DrawFeedOnCanvas` takes a
+  `shrinkToContent` flag (desktop only) that sizes the canvas to the
+  longest line plus padding (240–2000px), so short text gets a narrow
+  window instead of a half-screen-wide empty one; long text still wraps
+  at the max width. VR anchors keep the full 2000 width — their overlay
+  width is fixed in meters and the height follows the texture aspect
+  ratio, so a narrower texture would make the text bigger in VR.
+  `Form1` draws the frame at a fixed scale (half the screen per 2000px
+  of canvas), so the text stays the same on-screen size as the window
+  shrinks; a wider-than-max image (legacy 4000px frames) still caps at
+  half the screen.
 - `MainPage.xaml` + `MainPage.xaml.cs` — settings UI (languages,
   recognizer/translator, mic, VRChat/chatbox options, API keys, overlay
   settings) bound to the shared `AppConfig` (`%APPDATA%/Kikitan Translator/config.json`, same file as

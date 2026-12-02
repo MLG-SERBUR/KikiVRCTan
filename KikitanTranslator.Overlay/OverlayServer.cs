@@ -324,7 +324,9 @@ public class OverlayServer
         {
             if (state.Config.DesktopOverlay)
             {
-                var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop);
+                // FORK: the desktop frame shrinks to content (see
+                // FeedRenderer) — short text gets a narrow window.
+                var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop, shrinkToContent: true);
                 using var ms = new MemoryStream(png);
                 using var image = Image.FromStream(ms);
                 _form.SetFeedImage(new Bitmap(image), state.Config.Desktop.DisplayDurationSec);

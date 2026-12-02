@@ -131,18 +131,27 @@ internal static class FeedRenderer
         Flush();
         return lines;
     }
+    // FORK: the frame's max canvas width. Form1 scales from this (half
+    // the screen per MaxCanvasWidth), so the text stays the same
+    // on-screen size when the canvas shrinks to content.
+    internal const int MaxCanvasWidth = 2000;
+
     // FORK: renders one anchor's frame — font/max-entries/show-original
     // come from that anchor's settings, timestamps stay shared.
-    internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render)
+    // shrinkToContent is desktop-only: the canvas is only as wide as the
+    // longest line (plus padding), so short text doesn't leave a wide
+    // empty window. VR anchors keep the full width — their overlay width
+    // is fixed in meters and the height follows the texture aspect ratio,
+    // so a narrower texture would make the text bigger in VR.
+    internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false)
     {
-        const int canvasWidth = 2000;
         const int maxCanvasHeight = 1500;
         const int padding = 70;
 
         float fontSize = Math.Clamp(render.FontSize, 24, 160);
         float lineHeight = fontSize * 1.42f;
         float entryGap = fontSize * 0.5f;
-        float maxTextWidth = canvasWidth - padding * 2f;
+        float maxTextWidth = MaxCanvasWidth - padding * 2f;
 
         var paint = new SKPaint { IsAntialias = true };
         var tsPaint = new SKPaint { Color = new SKColor(0x99, 0x99, 0x99), IsAntialias = true };
@@ -183,7 +192,8 @@ internal static class FeedRenderer
         // this keeps the normal canvas size, just blank.)
         if (lines.Count == 0)
         {
-            var blankInfo = new SKImageInfo(canvasWidth, 240, SKColorType.Rgba8888, SKAlphaType.Premul);
+            int blankWidth = shrinkToContent ? 240 : MaxCanvasWidth;
+            var blankInfo = new SKImageInfo(blankWidth, 240, SKColorType.Rgba8888, SKAlphaType.Premul);
             using var blankSurface = SKSurface.Create(blankInfo);
             blankSurface.Canvas.Clear(SKColors.Transparent);
             using var blankImage = blankSurface.Snapshot();
@@ -201,6 +211,24 @@ internal static class FeedRenderer
         {
             lines.RemoveAt(0);
             if (lines.Count > 0) lines[0].FirstOfEntry = true;
+        }
+
+        // FORK: shrink to content (desktop only) — the canvas is only as
+        // wide as the longest line plus padding, up to the full width.
+        // Long text still wraps at maxTextWidth above, so this never
+        // re-wraps, it just trims the empty space on the right.
+        int canvasWidth = MaxCanvasWidth;
+        if (shrinkToContent)
+        {
+            float contentWidth = padding * 2f;
+            foreach (var line in lines)
+            {
+                float w = padding * 2f;
+                if (line.Ts.Length > 0) w += MeasureWidthWithFallback(line.Ts, fontSize, paint);
+                w += MeasureWidthWithFallback(line.Body, fontSize, paint);
+                contentWidth = Math.Max(contentWidth, w);
+            }
+            canvasWidth = Math.Clamp((int)Math.Ceiling(contentWidth), 240, MaxCanvasWidth);
         }
 
         int canvasHeight = Math.Max(240, (int)Math.Ceiling(TotalHeight()));

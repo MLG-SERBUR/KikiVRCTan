@@ -147,5 +147,36 @@ Render("no-timestamps", new FeedPipeState
     ],
 });
 
+// FORK: shrink-to-content (desktop only) — a short frame is narrower
+// than the full 2000 canvas; a long one still caps at 2000. Without
+// the flag (VR anchors) the width stays 2000.
+{
+    byte[] ShrinkPng(string name, FeedPipeState state)
+    {
+        var png = FeedRenderer.DrawFeedOnCanvas(state, state.Config.Desktop, shrinkToContent: true);
+        File.WriteAllBytes(Path.Combine("test-output", name + ".png"), png);
+        return png;
+    }
+    using var ms = new MemoryStream(ShrinkPng("shrink-short", new FeedPipeState
+    {
+        Counter = 7, Config = baseConfig,
+        Entries = [new() { Timestamp = new DateTime(2026, 10, 10, 12, 5, 0), FromDesktop = true, Original = "短い", Translation = "short" }],
+    }));
+    using var bmp = SkiaSharp.SKBitmap.Decode(ms);
+    Check(bmp.Width < 2000 && bmp.Width >= 240, $"render shrink short: width {bmp.Width} (narrower than 2000, >= min 240)");
+    using var ms2 = new MemoryStream(ShrinkPng("shrink-long", new FeedPipeState
+    {
+        Counter = 8, Config = baseConfig,
+        Entries = [new() { Timestamp = new DateTime(2026, 10, 10, 12, 5, 30), FromDesktop = true, Original = "This is a deliberately very long English sentence designed to exercise the word-wrapping logic across multiple visual lines in the overlay renderer", Translation = "これはオーバーレイの折り返し処理をテストするための意図的に長い日本語の文章です複数行にわたって正しく表示されるか確認します" }],
+    }));
+    using var bmp2 = SkiaSharp.SKBitmap.Decode(ms2);
+    // (Long lines wrap to the max width, so the longest line is just
+    // under it — the frame is essentially full width, not shrunk.)
+    Check(bmp2.Width >= 1800, $"render shrink long: width {bmp2.Width} (essentially full width, not shrunk)");
+    using var ms3 = new MemoryStream(ShrinkPng("shrink-empty", new FeedPipeState { Counter = 9, Config = baseConfig, Entries = [] }));
+    using var bmp3 = SkiaSharp.SKBitmap.Decode(ms3);
+    Check(bmp3.Width == 240, $"render shrink empty: width {bmp3.Width} (min width, still transparent)");
+}
+
 Console.WriteLine(failures.Count == 0 ? "ALL PASS" : $"{failures.Count} FAILURES");
 return failures.Count;
