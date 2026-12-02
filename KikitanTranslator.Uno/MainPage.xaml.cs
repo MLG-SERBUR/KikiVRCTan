@@ -5,6 +5,8 @@
 // re-applied by ApplyUiLanguage.
 
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using KikitanTranslator.Utility;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
@@ -102,7 +104,7 @@ public sealed class LeftWrapPanel : Panel
 // the list (RepopulateFeed). IsLive marks the provisional in-progress
 // utterance (interim transcription); it renders dimmed with a trailing
 // "…" until its final replaces it.
-public sealed class FeedItemView
+public sealed class FeedItemView : INotifyPropertyChanged
 {
     public required string Header { get; init; }
     public required string Transcription { get; init; }
@@ -111,6 +113,21 @@ public sealed class FeedItemView
     public required Visibility TranscriptionVisibility { get; init; }
     public required bool IsLive { get; init; }
     public double Opacity => IsLive ? 0.6 : 1;
+
+    // FORK: the original text renders smaller than the translation (0.8x
+    // the log font size), so the translation is the primary line. Settable
+    // (not init) so ApplyLogFont can re-size existing entries when the
+    // log font size changes.
+    private double _transcriptionFontSize;
+    public double TranscriptionFontSize
+    {
+        get => _transcriptionFontSize;
+        set { if (_transcriptionFontSize != value) { _transcriptionFontSize = value; OnPropertyChanged(); } }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
 public sealed partial class MainPage : Page
@@ -757,8 +774,16 @@ public sealed partial class MainPage : Page
         // FORK: the feed font size lives on the ScrollViewer (ItemsRepeater
         // has no FontSize); template TextBlocks inherit it, except the
         // timestamp header, which keeps its own smaller size.
-        FeedScroll.FontSize = Math.Clamp(_cfg.LogFontSize, 8, 24);
+        FeedScroll.FontSize = LogFont();
+        // FORK: the per-item transcription size follows the log font too.
+        var transcriptionSize = TranscriptionFontSize();
+        foreach (var item in _feedItems) item.TranscriptionFontSize = transcriptionSize;
     }
+
+    private double LogFont() => Math.Clamp(_cfg.LogFontSize, 8, 24);
+
+    // FORK: the original text is the secondary line — 0.8x the log font.
+    private double TranscriptionFontSize() => Math.Round(LogFont() * 0.8, 1);
 
     private void RepopulateFeed()
     {
@@ -791,6 +816,7 @@ public sealed partial class MainPage : Page
             TranscriptionVisibility = _cfg.FeedShowTranscription && hasTranslation && e.Original.Length > 0
                 ? Visibility.Visible : Visibility.Collapsed,
             IsLive = live,
+            TranscriptionFontSize = TranscriptionFontSize(),
         };
     }
 
@@ -834,13 +860,26 @@ public sealed partial class MainPage : Page
 
     private void ScrollFeedToBottom()
     {
-        // FORK: the new item is not measured yet when this runs, so
-        // ScrollableHeight is still the old height — scrolling to it
-        // lands one entry short, forever. Force layout first.
+        // FORK: two passes, no animation. The ItemsRepeater virtualizes:
+        // a new item below the viewport is not realized, so its height is
+        // estimated — a translation wrapping to two lines measures taller
+        // than the estimate, and a single scroll lands short of the real
+        // bottom (clipping the last line) and the stick flag goes false,
+        // so nothing re-scrolls and the feed stays one entry short. The
+        // first pass jumps to the estimated bottom (realizing the item);
+        // the second, after that layout, lands on the real bottom. The
+        // 3-arg ChangeView also animates, and an entry arriving
+        // mid-animation left the scroll short the same way, so both
+        // passes jump (disableAnimation).
         DispatcherQueue.TryEnqueue(() =>
         {
             FeedScroll.UpdateLayout();
-            FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null);
+            FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null, disableAnimation: true);
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                FeedScroll.UpdateLayout();
+                FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null, disableAnimation: true);
+            });
         });
     }
 

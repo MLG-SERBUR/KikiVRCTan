@@ -52,9 +52,16 @@ heap, working set, private bytes) from the same benchmark work.
   settings) bound to the shared `AppConfig` (`%APPDATA%/Kikitan Translator/config.json`, same file as
   upstream), plus a live feed list: a virtualized `ItemsRepeater` with one
   entry per message (timestamp + speaker + transcription/translation lines,
-  incoming blue, own mic green), auto-scrolling while pinned to the end
-  (the scroll is forced after layout, so it actually reaches the new
-  bottom instead of landing one entry short). In-progress speech shows as
+  incoming blue, own mic green), auto-scrolling while pinned to the end.
+  The scroll runs in two passes with no animation: the ItemsRepeater
+  virtualizes, so a new item below the viewport is only estimated — a
+  translation wrapping to two lines measures taller than the estimate,
+  and one scroll lands short of the real bottom (clipping the last line)
+  and the stick flag goes false, so nothing re-scrolls. The first pass
+  jumps to the estimated bottom (realizing the item); the second, after
+  that layout, lands on the real bottom. The original (transcription)
+  line renders at 0.8x the log font size, so the translation is the
+  primary line. In-progress speech shows as
   one provisional entry per side, dimmed with a trailing "…" (Bing/Gemini
   interims; Groq has none), replaced by the final when it lands.
   A ›/‹ chevron on the divider hides the feed (the log) so the settings
