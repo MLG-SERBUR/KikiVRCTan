@@ -72,14 +72,18 @@ heap, working set, private bytes) from the same benchmark work.
   settings) bound to the shared `AppConfig` (`%APPDATA%/Kikitan Translator/config.json`, same file as
   upstream), plus a live feed list: a virtualized `ItemsRepeater` with one
   entry per message (timestamp + speaker + transcription/translation lines,
-  incoming blue, own mic green), auto-scrolling while pinned to the end.
-  The scroll runs in two passes with no animation: the ItemsRepeater
-  virtualizes, so a new item below the viewport is only estimated — a
-  translation wrapping to two lines measures taller than the estimate,
-  and one scroll lands short of the real bottom (clipping the last line)
-  and the stick flag goes false, so nothing re-scrolls. The first pass
-  jumps to the estimated bottom (realizing the item); the second, after
-  that layout, lands on the real bottom. The original (transcription)
+  incoming blue, own mic green), newest first — new entries go on top, so
+  there is no auto-scroll at all. Bottom-pinning was tried and dropped:
+  the ItemsRepeater virtualizes, so a new item below the viewport is only
+  estimated — a translation wrapping to two lines measures taller than the
+  estimate, and one scroll lands short of the real bottom (clipping the
+  last line) and the stick flag goes false, so nothing re-scrolls; and
+  every interim update fired a scroll that fought a manual scroll.
+  WinUI itself has the same bugs open (ChangeView clamping to a stale
+  extent, #10354; size changes breaking scrolling, #9584; extent
+  estimates, #9308), so newest-on-top is the fix, not another ChangeView
+  tweak. The overlay still renders chronological (oldest first) — the
+  flip is the log view only. The original (transcription)
   line renders at 0.8x the log font size, so the translation is the
   primary line. In-progress speech shows as
   one provisional entry per side, dimmed with a trailing "…" (Bing/Gemini

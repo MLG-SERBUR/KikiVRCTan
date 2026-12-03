@@ -176,7 +176,6 @@ public sealed partial class MainPage : Page
     private double _collapseStartX;
     private double _collapseStartWidth;
     private bool _loading = true;
-    private bool _stickToBottom = true;
     private MenuFlyout? _langMenu;
 
     private record LangOption(string Code, string Name);
@@ -191,8 +190,6 @@ public sealed partial class MainPage : Page
         _manualTypingTimer = new System.Threading.Timer(_ => CheckManualTypingClear(), null, 500, 500);
         FeedList.ItemsSource = _feedItems;
         FeedScroll.SizeChanged += (_, _) => UpdateFeedViewportWidth();
-        FeedScroll.ViewChanged += (_, _) =>
-            _stickToBottom = FeedScroll.VerticalOffset >= FeedScroll.ScrollableHeight - 4;
         SettingsPane.SizeChanged += (_, _) => UpdateSettingsContentWidth();
         ViewportGrid.SizeChanged += (_, _) =>
         {
@@ -789,13 +786,19 @@ public sealed partial class MainPage : Page
     // FORK: the original text is the secondary line — 0.8x the log font.
     private double TranscriptionFontSize() => Math.Round(LogFont() * 0.8, 1);
 
+    // FORK: the feed reads newest-first (new entries on top).
+    // Bottom-pinning a virtualized ItemsRepeater is unreliable in WinUI
+    // itself — ChangeView clamps to a stale estimated extent, so it lands
+    // short and the stick flag dies, and every interim update fights a
+    // manual scroll. Newest-on-top needs no auto-scroll at all: the
+    // newest entry is always at offset 0. The overlay still renders
+    // chronological (oldest first) — this is the log view only.
     private void RepopulateFeed()
     {
         _feedItems.Clear();
         _liveMicItem = _liveDesktopItem = null;
-        foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()))
+        foreach (var e in _engine.Feed.GetSnapshot().TakeLast(LogCap()).Reverse())
             _feedItems.Add(ToView(e));
-        ScrollFeedToBottom();
     }
 
     // FORK: the log cap is a setting (Max log entries); the engine feed
@@ -804,8 +807,9 @@ public sealed partial class MainPage : Page
 
     private void TrimFeedItems()
     {
+        // FORK: newest-first, so the oldest entries are at the end.
         var excess = _feedItems.Count - LogCap();
-        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(0);
+        for (var i = 0; i < excess; i++) _feedItems.RemoveAt(_feedItems.Count - 1);
     }
 
     private FeedItemView ToView(FeedEntry e, bool live = false)
@@ -826,9 +830,10 @@ public sealed partial class MainPage : Page
 
     private void AddFeedEntry(FeedEntry entry)
     {
-        _feedItems.Add(ToView(entry));
+        // FORK: newest on top — no auto-scroll, the newest entry is
+        // always at offset 0.
+        _feedItems.Insert(0, ToView(entry));
         TrimFeedItems();
-        if (_stickToBottom) ScrollFeedToBottom();
     }
 
     // FORK: live (interim) transcription — one provisional entry per
@@ -847,44 +852,20 @@ public sealed partial class MainPage : Page
             var view = ToView(update.Entry, live: true);
             if (slot == null)
             {
-                _feedItems.Add(view);
+                // FORK: the live (interim) entry is the newest — it goes
+                // on top with the rest.
+                _feedItems.Insert(0, view);
                 TrimFeedItems();
             }
             else
             {
                 var idx = _feedItems.IndexOf(slot);
                 if (idx >= 0) _feedItems[idx] = view;
-                else _feedItems.Add(view);
+                else _feedItems.Insert(0, view);
             }
             slot = view;
-            if (_stickToBottom) ScrollFeedToBottom();
         }
         if (update.FromDesktop) _liveDesktopItem = slot; else _liveMicItem = slot;
-    }
-
-    private void ScrollFeedToBottom()
-    {
-        // FORK: two passes, no animation. The ItemsRepeater virtualizes:
-        // a new item below the viewport is not realized, so its height is
-        // estimated — a translation wrapping to two lines measures taller
-        // than the estimate, and a single scroll lands short of the real
-        // bottom (clipping the last line) and the stick flag goes false,
-        // so nothing re-scrolls and the feed stays one entry short. The
-        // first pass jumps to the estimated bottom (realizing the item);
-        // the second, after that layout, lands on the real bottom. The
-        // 3-arg ChangeView also animates, and an entry arriving
-        // mid-animation left the scroll short the same way, so both
-        // passes jump (disableAnimation).
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            FeedScroll.UpdateLayout();
-            FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null, disableAnimation: true);
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                FeedScroll.UpdateLayout();
-                FeedScroll.ChangeView(null, FeedScroll.ScrollableHeight, null, disableAnimation: true);
-            });
-        });
     }
 
     private void WireEngine()
