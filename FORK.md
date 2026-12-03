@@ -327,10 +327,12 @@ A simple self-updater (`Updater.cs`) checks `version.txt` on the release at
 startup; on mismatch it downloads the zip in the background and shows a
 "Restart to update" button, which applies the update via a batch script
 (preserving `config.json`) and restarts the app. A "Check for updates"
-button at the top of Settings runs the same check on demand — the startup
+button on Main, under the "Restart to update" button, runs the same check on demand — the startup
 check stays silent when up to date, but a button press wants an answer, so
-it reports "You're up to date" or "Update check failed" in the status text;
-an update found shows the "Restart to update" button and "Update downloaded"
+it reports "You're up to date" or "Update check failed" in the status text
+right above it (the button lives on Main, not Settings, so the result is
+visible where you clicked); an update found shows the "Restart to update"
+button and "Update downloaded"
 as before. One check at a time: a manual click during the startup check (or
 a double click) joins the in-flight one instead of downloading the same zip
 twice to the same temp path. The zip also ships a
