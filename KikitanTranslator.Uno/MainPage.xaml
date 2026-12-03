@@ -126,32 +126,23 @@
                                     HorizontalAlignment="Left" MinHeight="36" Padding="4" Tag="transcription" Click="QuickButton_Click" />
                         </local:LeftWrapPanel>
                     </StackPanel>
-                    <StackPanel Spacing="6">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="ShowTranscriptionLabel" Text="Show transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <ToggleSwitch x:Name="ShowTranscriptionBox" Grid.Column="1" />
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="TranslateMySpeechLabel" Text="Translate my speech" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <ToggleSwitch x:Name="TranslateMySpeechBox" Grid.Column="1" />
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="TranslateIncomingLabel" Text="Translate incoming speech" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <ToggleSwitch x:Name="TranslateIncomingBox" Grid.Column="1" />
-                        </Grid>
-                    </StackPanel>
+                    <Grid HorizontalAlignment="Left" RowSpacing="6" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="ShowTranscriptionLabel" Text="Show transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="ShowTranscriptionBox" Grid.Column="1" />
+                        <TextBlock x:Name="TranslateMySpeechLabel" Grid.Row="1" Text="Translate my speech" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="TranslateMySpeechBox" Grid.Row="1" Grid.Column="1" />
+                        <TextBlock x:Name="TranslateIncomingLabel" Grid.Row="2" Text="Translate incoming speech" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="TranslateIncomingBox" Grid.Row="2" Grid.Column="1" />
+                    </Grid>
                     </StackPanel>
                     </ScrollViewer>
                 </PivotItem>

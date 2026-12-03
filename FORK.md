@@ -120,7 +120,12 @@ heap, working set, private bytes) from the same benchmark work.
   frame from its own settings (font / max entries / show original), so
   two anchors can show different sizes of the same feed. Every
   toggle sits on the right of its label (label wraps if the row is too
-  narrow). The VRChat checkboxes stay checkboxes in Settings. API keys are
+  narrow). The three Main toggles (show transcription, translate my
+  speech, translate incoming speech) share one Grid, left-aligned, so
+  the toggle column is sized to the longest label instead of stretching
+  across the whole pane — before, each row was its own stretched Grid
+  and the toggle sat at the far right with a huge gap, so the labels
+  wrapped while there was still space for the divider to close. The VRChat checkboxes stay checkboxes in Settings. API keys are
   plain text boxes, not password fields, so keys can be seen and pasted.
   Display holds the log font size and the max log entries
   (`log_max_entries`, 10–1000). Start/Stop and Restart to
