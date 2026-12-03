@@ -1,3 +1,4 @@
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace KikitanTranslator.Overlay;
@@ -16,22 +17,27 @@ public partial class Form1 : Form
     // (Otherwise an empty titled window sits on the desktop when the
     // desktop overlay is off or has no feed yet.)
     private bool _allowVisible;
+    // FORK: the window is borderless (the layered transparency drops
+    // the title bar), so it moves by dragging the frame, and the small
+    // minimize/close buttons drawn into the frame are hit-tested here.
+    private bool _dragging;
+    private Point _dragOffset;
+    private Rectangle _minButtonRect;
+    private Rectangle _closeButtonRect;
 
     public Form1(Rectangle bounds)
     {
         InitializeComponent();
-        // FORK: the desktop overlay is a normal window now — movable via
-        // its title bar, minimizable to the taskbar, closeable with X.
-        // (Was borderless fullscreen click-through; nothing could move,
-        // minimize, or close it.)
-        this.FormBorderStyle = FormBorderStyle.Sizable;
+        // FORK: the desktop overlay is a borderless layered window now.
+        // The title bar is gone (the layered transparency drops it), so
+        // it moves by dragging the frame and has small minimize/close
+        // buttons drawn into the frame. (Was a normal Sizable window
+        // with a title bar; the lime TransparencyKey only keyed out one
+        // exact color, so the renderer's semi-transparent background
+        // came out opaque.)
+        this.FormBorderStyle = FormBorderStyle.None;
         this.Text = "KikiVRCTan Overlay";
-        // FORK: maximize works now (was disabled — the windowed overlay
-        // came out tiny and there was no way to make it bigger).
-        this.MaximizeBox = true;
         this.TopMost = true;
-        this.BackColor = Color.Lime;
-        this.TransparencyKey = Color.Lime;
         this.ShowInTaskbar = true;
         this.Bounds = bounds;
         
@@ -43,8 +49,9 @@ public partial class Form1 : Form
             true);
         this.UpdateStyles();
 
-        // FORK: layered only (for the lime transparency key), not
-        // click-through — the window must take mouse input to be moved.
+        // FORK: layered (for UpdateLayeredWindow per-pixel alpha), not
+        // click-through — the window must take mouse input to be moved
+        // and for the buttons.
         int initialStyle = (int)GetWindowLong(this.Handle, GWL_EXSTYLE);
         SetWindowLong(this.Handle, GWL_EXSTYLE, initialStyle | WS_EX_LAYERED);
 
@@ -107,20 +114,6 @@ public partial class Form1 : Form
         base.OnFormClosing(e);
     }
     
-    protected override void OnPaintBackground(PaintEventArgs e) { }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        if (_backBuffer != null)
-        {
-            e.Graphics.DrawImageUnscaled(_backBuffer, 0, 0);
-        }
-        else
-        {
-            e.Graphics.Clear(BackColor);
-        }
-    }
-    
     // FORK: the drawn size of the current frame. The frame is
     // content-width now (FeedRenderer shrinks the desktop PNG to the
     // longest line), so draw it at a fixed scale — half the screen per
@@ -139,13 +132,17 @@ public partial class Form1 : Form
         return new Size(w, h);
     }
 
+    // FORK: the window is layered (UpdateLayeredWindow), so there is no
+    // OnPaint — the back buffer IS the window surface. (The old
+    // OnPaint drew the buffer with DrawImageUnscaled, which flattened
+    // the alpha through the lime TransparencyKey.)
     private void RebuildBackBuffer()
     {
-        var newBuffer = new Bitmap(Math.Max(1, this.ClientSize.Width), Math.Max(1, this.ClientSize.Height));
+        var newBuffer = new Bitmap(Math.Max(1, this.ClientSize.Width), Math.Max(1, this.ClientSize.Height), PixelFormat.Format32bppPArgb);
 
         using (var g = Graphics.FromImage(newBuffer))
         {
-            g.Clear(BackColor);
+            g.Clear(Color.Transparent);
 
             if (img != null)
             {
@@ -158,14 +155,124 @@ public partial class Form1 : Form
                 int x = Math.Max(0, (this.ClientSize.Width - size.Width) / 2);
                 int y = Math.Max(0, (this.ClientSize.Height - size.Height) / 2);
                 g.DrawImage(img, x, y, size.Width, size.Height);
+
+                // FORK: small minimize/close buttons, top-right (the
+                // title bar is gone). Drawn into the frame so they float
+                // over it; hit-tested in OnMouseDown.
+                const int btnSize = 26;
+                const int btnGap = 6;
+                const int btnMargin = 8;
+                _closeButtonRect = new Rectangle(newBuffer.Width - btnMargin - btnSize, btnMargin, btnSize, btnSize);
+                _minButtonRect = new Rectangle(_closeButtonRect.Left - btnGap - btnSize, btnMargin, btnSize, btnSize);
+                DrawOverlayButton(g, _minButtonRect, minimize: true);
+                DrawOverlayButton(g, _closeButtonRect, minimize: false);
+            }
+            else
+            {
+                _minButtonRect = _closeButtonRect = Rectangle.Empty;
             }
         }
 
         var old = Interlocked.Exchange(ref _backBuffer, newBuffer);
         old?.Dispose();
 
-        Invalidate();
-        Update();
+        ApplyLayered();
+    }
+
+    // FORK: one small round button — semi-transparent dark disc, white
+    // glyph (a line for minimize, an X for close), drawn with lines so
+    // no font is needed.
+    private static void DrawOverlayButton(Graphics g, Rectangle rect, bool minimize)
+    {
+        using var fill = new SolidBrush(Color.FromArgb(160, 0x14, 0x14, 0x14));
+        g.FillEllipse(fill, rect);
+        using var pen = new Pen(Color.White, 2f);
+        int cx = rect.Left + rect.Width / 2;
+        int cy = rect.Top + rect.Height / 2;
+        if (minimize)
+        {
+            g.DrawLine(pen, cx - 6, cy, cx + 6, cy);
+        }
+        else
+        {
+            g.DrawLine(pen, cx - 5, cy - 5, cx + 5, cy + 5);
+            g.DrawLine(pen, cx + 5, cy - 5, cx - 5, cy + 5);
+        }
+    }
+
+    // FORK: push the back buffer as the window surface (per-pixel
+    // alpha). This is what makes the overlay actually transparent: the
+    // old lime TransparencyKey only keyed out one exact color, so the
+    // renderer's semi-transparent background came out opaque.
+    // UpdateLayeredWindow blends the bitmap's alpha channel with
+    // whatever is behind the window.
+    private void ApplyLayered()
+    {
+        if (_backBuffer == null || !IsHandleCreated || IsDisposed) return;
+        if (WindowState == FormWindowState.Minimized) return;
+        var screenDc = GetDC(IntPtr.Zero);
+        if (screenDc == IntPtr.Zero) return;
+        var memDc = CreateCompatibleDC(screenDc);
+        if (memDc == IntPtr.Zero) { ReleaseDC(IntPtr.Zero, screenDc); return; }
+        var hBitmap = _backBuffer.GetHbitmap(Color.FromArgb(0));
+        var oldBitmap = SelectObject(memDc, hBitmap);
+        try
+        {
+            var location = new Point(Location.X, Location.Y);
+            var size = new Size(_backBuffer.Width, _backBuffer.Height);
+            var srcPoint = new Point(0, 0);
+            var blend = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = 255, AlphaFormat = AC_SRC_ALPHA };
+            UpdateLayeredWindow(Handle, screenDc, ref location, ref size, memDc, ref srcPoint, 0, ref blend, ULW_ALPHA);
+        }
+        finally
+        {
+            SelectObject(memDc, oldBitmap);
+            DeleteObject(hBitmap);
+            DeleteDC(memDc);
+            ReleaseDC(IntPtr.Zero, screenDc);
+        }
+    }
+
+    // FORK: the window is borderless, so it moves by dragging the frame
+    // itself, and the drawn minimize/close buttons are hit-tested here.
+    // (Fully transparent pixels don't take mouse input on a layered
+    // window, so the grab area is the translucent frame and the text.)
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (_closeButtonRect.Contains(e.Location))
+        {
+            // FORK: the drawn close button — same as closing with the X:
+            // hide, remember it, feed frames won't re-show it until the
+            // desktop overlay is toggled off and on again.
+            _hiddenByUser = true;
+            Hide();
+            Console.WriteLine("Desktop overlay closed (hidden).");
+            return;
+        }
+        if (_minButtonRect.Contains(e.Location))
+        {
+            WindowState = FormWindowState.Minimized;
+            return;
+        }
+        _dragging = true;
+        _dragOffset = e.Location;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (!_dragging) return;
+        // FORK: Cursor.Position is screen coords; the offset is where
+        // the grab started inside the window.
+        Location = new Point(Cursor.Position.X - _dragOffset.X, Cursor.Position.Y - _dragOffset.Y);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        _dragging = false;
     }
 
     // FORK: fit the window to the drawn overlay — the frame hugs the
@@ -290,6 +397,43 @@ public partial class Form1 : Form
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_LAYERED = 0x80000;
+
+    // FORK: per-pixel-alpha layered window (UpdateLayeredWindow).
+    private const int ULW_ALPHA = 0x2;
+    private const byte AC_SRC_ALPHA = 0x01;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BLENDFUNCTION
+    {
+        public byte BlendOp;
+        public byte BlendFlags;
+        public byte SourceConstantAlpha;
+        public byte AlphaFormat;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref Point pptDst, ref Size psize, IntPtr hdcSrc, ref Point pptSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr hObject);
 
     private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
     private const UInt32 SWP_NOSIZE = 0x0001;

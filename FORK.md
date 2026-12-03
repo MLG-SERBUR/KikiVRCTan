@@ -259,23 +259,28 @@ heap, working set, private bytes) from the same benchmark work.
 - `Program.cs` — watchdog also accepts the Uno host process
   (`KikiVRCTan.exe`); VR overlay
   loop moved to a background thread so the desktop form runs alongside it.
-- `Form1.cs` — desktop overlay is a normal window now (title bar, taskbar
-  entry): movable, minimizable, resizable, maximizable, closeable. The
-  feed frame is drawn at half the primary screen wide — sized to the
-  screen, never to the window (drawing at a fraction of the window made
-  it tiny) — and the window fits the frame, bottom edge staying put so
-  the feed grows upward as entries arrive; resizing snaps back to the
-  fit on the next frame, maximizing centers the frame. TopMost is
-  re-asserted on show and on activation (and after the layered-style
-  change, which could drop the topmost slot), so the overlay stays in
+- `Form1.cs` — desktop overlay is a borderless layered window now
+  (no title bar): the frame is pushed with `UpdateLayeredWindow`
+  per-pixel alpha, so the background is genuinely see-through (a
+  translucent dark box, alpha 120 — the text stays opaque and readable)
+  instead of the old lime TransparencyKey, which only keyed out one
+  exact color and made the renderer's semi-transparent background come
+  out opaque. The frame is drawn at a fixed scale (half the screen per
+  2000px of canvas, content-width after the shrink) and the window fits
+  the frame, bottom edge staying put so the feed grows upward as
+  entries arrive. It moves by dragging the frame itself, and has small
+  minimize/close buttons drawn into the frame's top-right corner
+  (minimize to the taskbar; close just hides it). TopMost is
+  re-asserted on show and on activation, so the overlay stays in
   front. Closing just hides it (the VR overlay lives in the same process, so the
   process must stay up); the setting stays on in the host and feed frames
   will not pop it back open until the desktop overlay is toggled off and
   on again. The window starts hidden and appears on the first feed frame,
-  so no empty titled window sits on the desktop when the overlay is off.
-  (Was borderless fullscreen click-through; nothing could move, minimize,
-  or close it. Deliberately no overlay-to-host channel: close does not
-  touch the setting.)
+  so no empty window sits on the desktop when the overlay is off.
+  (Was a normal Sizable window with a title bar; before that, borderless
+  fullscreen click-through, where nothing could move, minimize, or close
+  it. Deliberately no overlay-to-host channel: close does not
+  touch the setting.) The frame padding is 32 canvas px (was 70).
 
 `sln` — Uno project added (WinForms project deleted). The Uno build also builds + stages
 `KikiVRCTan.Overlay.exe` in an `overlay/` subfolder next to the host exe — not

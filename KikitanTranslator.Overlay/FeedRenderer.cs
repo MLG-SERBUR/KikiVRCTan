@@ -143,10 +143,14 @@ internal static class FeedRenderer
     // empty window. VR anchors keep the full width — their overlay width
     // is fixed in meters and the height follows the texture aspect ratio,
     // so a narrower texture would make the text bigger in VR.
-    internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false)
+    // backgroundAlpha is the background round-rect's opacity (0-255).
+    // The desktop frame uses a translucent one (120) so the overlay is
+    // see-through — the layered window blends it per-pixel — while the
+    // text stays opaque and readable. VR keeps the near-opaque 235.
+    internal static byte[] DrawFeedOnCanvas(FeedPipeState state, FeedPipeAnchorConfig render, bool shrinkToContent = false, byte backgroundAlpha = 235)
     {
         const int maxCanvasHeight = 1500;
-        const int padding = 70;
+        const int padding = 32;
 
         float fontSize = Math.Clamp(render.FontSize, 24, 160);
         float lineHeight = fontSize * 1.42f;
@@ -238,7 +242,7 @@ internal static class FeedRenderer
         var canvas = surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
-        using var bgPaint = new SKPaint { Color = new SKColor(0x14, 0x14, 0x14, 235), IsAntialias = true };
+        using var bgPaint = new SKPaint { Color = new SKColor(0x14, 0x14, 0x14, backgroundAlpha), IsAntialias = true };
         canvas.DrawRoundRect(new SKRoundRect(new SKRect(0, 0, canvasWidth, canvasHeight), 40, 40), bgPaint);
 
         using var sepPaint = new SKPaint { Color = new SKColor(0x3A, 0x3A, 0x3A), IsAntialias = true, StrokeWidth = 2 };
