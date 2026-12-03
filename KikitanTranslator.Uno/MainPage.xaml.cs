@@ -235,6 +235,7 @@ public sealed partial class MainPage : Page
     {
         "Stopped" or "Running" or "Translator unavailable: check API key"
             or "Translation failed" or "Downloading update..." or "Update downloaded"
+            or "You're up to date" or "Update check failed"
             or "Mic connecting…" or "Mic disconnected"
             or "Desktop connecting…" or "Desktop disconnected" => T(msg),
         _ => msg,
@@ -431,6 +432,7 @@ public sealed partial class MainPage : Page
 
         StartStopButton.Content = _engine.IsRunning ? T("Stop") : T("Start");
         ClearFeedButton.Content = T("Clear feed");
+        CheckUpdatesButton.Content = T("Check for updates");
         SendButton.Content = T("Send");
         UpdateButton.Content = T("Restart to update");
         MicRefreshButton.Content = T("Refresh");
@@ -910,6 +912,22 @@ public sealed partial class MainPage : Page
     }
 
     private void UpdateButton_Click(object sender, RoutedEventArgs e) => _updater.ApplyAndRestart();
+
+    // FORK: manual update check — the startup check stays silent when up
+    // to date, but a button press wants an answer. Disabled while the
+    // check runs; an update found shows the "Restart to update" button
+    // and the "Update downloaded" status via the updater's events, so
+    // only the other two outcomes need a status line here.
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        var result = await _updater.CheckAsync();
+        CheckUpdatesButton.IsEnabled = true;
+        if (result == Updater.UpdateCheckResult.UpToDate)
+            StatusText.Text = TranslateStatus("You're up to date");
+        else if (result == Updater.UpdateCheckResult.Failed)
+            StatusText.Text = TranslateStatus("Update check failed");
+    }
 
     private void SendButton_Click(object sender, RoutedEventArgs e) => SendManualText();
 

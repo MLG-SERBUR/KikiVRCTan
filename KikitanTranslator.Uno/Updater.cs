@@ -21,7 +21,24 @@ public sealed class Updater
 
     private string? _downloadedZip;
 
-    public async Task CheckAsync()
+    // FORK: result of a check — the startup check stays silent when up
+    // to date, but a manual check (button) wants an answer.
+    public enum UpdateCheckResult { UpToDate, UpdateReady, Failed }
+
+    // FORK: one check at a time — a manual click during the startup
+    // check (or a double click) joins the in-flight one instead of
+    // downloading the same zip twice to the same temp path.
+    private Task<UpdateCheckResult>? _inFlight;
+
+    public Task<UpdateCheckResult> CheckAsync()
+    {
+        if (_inFlight is { IsCompleted: false })
+            return _inFlight;
+        _inFlight = CheckAsyncCore();
+        return _inFlight;
+    }
+
+    private async Task<UpdateCheckResult> CheckAsyncCore()
     {
         try
         {
@@ -31,7 +48,7 @@ public sealed class Updater
             var local = LocalVersion();
             var remote = (await http.GetStringAsync($"{ReleaseBase}/version.txt")).Trim();
             if (string.IsNullOrEmpty(remote) || remote == local)
-                return; // up to date (or no version info); stay silent
+                return UpdateCheckResult.UpToDate; // up to date (or no version info); stay silent
 
             StatusChanged?.Invoke("Downloading update...");
             var zipPath = Path.Combine(Path.GetTempPath(), ZipName);
@@ -45,10 +62,12 @@ public sealed class Updater
             _downloadedZip = zipPath;
             UpdateReady?.Invoke();
             StatusChanged?.Invoke("Update downloaded");
+            return UpdateCheckResult.UpdateReady;
         }
         catch (Exception e)
         {
             Log.Debug(e, "[FORK] Update check failed");
+            return UpdateCheckResult.Failed;
         }
     }
 
