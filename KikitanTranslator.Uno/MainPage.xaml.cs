@@ -914,12 +914,16 @@ public sealed partial class MainPage : Page
     private void UpdateButton_Click(object sender, RoutedEventArgs e) => _updater.ApplyAndRestart();
 
     // FORK: manual update check — the startup check stays silent when up
-    // to date, but a button press wants an answer. Disabled while the
+    // to date, but a button press wants an answer. The button lives in
+    // Settings but the status text lives on Main, so switch to Main first
+    // — the result is visible where the status is, and the check's
+    // progress ("Downloading update...") shows live. Disabled while the
     // check runs; an update found shows the "Restart to update" button
     // and the "Update downloaded" status via the updater's events, so
     // only the other two outcomes need a status line here.
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
+        ViewPivot.SelectedItem = MainPivotItem;
         CheckUpdatesButton.IsEnabled = false;
         var result = await _updater.CheckAsync();
         CheckUpdatesButton.IsEnabled = true;

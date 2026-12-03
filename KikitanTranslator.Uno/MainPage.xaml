@@ -76,9 +76,6 @@
                                 Style="{StaticResource AccentButtonStyle}"
                                 HorizontalAlignment="Stretch" MinHeight="36" Padding="8,4" Margin="0,6,0,0"
                                 Visibility="Collapsed" Click="UpdateButton_Click" />
-                        <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                                HorizontalAlignment="Stretch" MinHeight="36" Padding="8,4" Margin="0,6,0,0"
-                                Click="CheckUpdatesButton_Click" />
                     </StackPanel>
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
                         <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch">
@@ -560,6 +557,9 @@
                 <Button x:Name="ClearFeedButton" Content="Clear feed" ContentTemplate="{StaticResource ButtonTextTemplate}"
                         HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
                         Click="ClearFeedButton_Click" />
+                <Button x:Name="CheckUpdatesButton" Content="Check for updates" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Margin="0,0,0,8"
+                        Click="CheckUpdatesButton_Click" />
                 <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <Expander.Header>
                         <TextBlock x:Name="VoiceGroupHeader" FontWeight="SemiBold" Text="Voice" />
