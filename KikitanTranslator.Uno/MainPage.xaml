@@ -120,6 +120,8 @@
                                     HorizontalAlignment="Left" MinHeight="36" Padding="4" Tag="ar" Click="QuickButton_Click" />
                             <ToggleButton x:Name="QuickEs" Content="Spanish" ContentTemplate="{StaticResource QuickButtonTextTemplate}"
                                     HorizontalAlignment="Left" MinHeight="36" Padding="4" Tag="es" Click="QuickButton_Click" />
+                            <ToggleButton x:Name="QuickRu" Content="Russian" ContentTemplate="{StaticResource QuickButtonTextTemplate}"
+                                    HorizontalAlignment="Left" MinHeight="36" Padding="4" Tag="ru" Click="QuickButton_Click" />
                             <ToggleButton x:Name="QuickTranscription" Content="Transcription only" ContentTemplate="{StaticResource QuickButtonTextTemplate}"
                                     HorizontalAlignment="Left" MinHeight="36" Padding="4" Tag="transcription" Click="QuickButton_Click" />
                         </local:LeftWrapPanel>

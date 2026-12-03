@@ -211,6 +211,7 @@ public sealed partial class MainPage : Page
         _targetQuickButtons.Add((QuickZh, "zh"));
         _targetQuickButtons.Add((QuickAr, "ar"));
         _targetQuickButtons.Add((QuickEs, "es"));
+        _targetQuickButtons.Add((QuickRu, "ru"));
         _targetQuickButtons.Add((QuickTranscription, ConfigObject.TranscriptionOnlyTarget));
         _sourceCombos.Add(FromComboMain);
         _sourceCombos.Add(FromComboSettings);
