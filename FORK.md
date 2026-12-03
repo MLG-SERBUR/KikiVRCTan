@@ -169,7 +169,15 @@ heap, working set, private bytes) from the same benchmark work.
   arrives — before translation, so a slow translator can't hold the
   indicator — and on a 3s interim-idle timeout if the final is late (a
   noisy room can keep Bing's turn alive long after the user stopped
-  speaking); incoming speech and typed sends never drive it. The
+  speaking); incoming speech and typed sends never drive it. A "Debug
+  typing logs" toggle (VRChat settings, off by default — the lines are
+  spammy, several per second while typing or speaking) logs every typing
+  send with its writer (`manual` vs `mic`, `Chatbox.SetTyping`) plus
+  reason lines at each state transition, in the usual `logs/` — for
+  tracing a stuck indicator. The two writers share one bool in VRChat
+  with no coordination: a mic interim re-asserting true after the manual
+  clear is the prime suspect when the indicator clears on a short test
+  but sticks on a longer one. The
   recognizer's connect/disconnect state shows in the status text
   ("Mic connecting…", "Mic disconnected", same for Desktop), deduped
   per pipeline so the every-turn Running event doesn't spam it; a Bing

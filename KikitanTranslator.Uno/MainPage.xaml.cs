@@ -15,6 +15,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Serilog;
 using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
@@ -481,6 +482,7 @@ public sealed partial class MainPage : Page
         PosZRightLabel.Text = T("Pos Z (m):");
 
         SendToChatboxBox.Content = T("Send to chatbox");
+        DebugTypingLogsBox.Content = T("Debug typing logs");
         ShowTranscriptionLabel.Text = T("Show transcription");
         TranslateMySpeechLabel.Text = T("Translate my speech");
         TranslateIncomingLabel.Text = T("Translate incoming speech");
@@ -552,6 +554,7 @@ public sealed partial class MainPage : Page
         };
 
         WireCheck(SendToChatboxBox, v => _cfg.SendToChatbox = v);
+        WireCheck(DebugTypingLogsBox, v => _cfg.DebugTypingLogs = v);
         WireCheck(TranslateMySpeechBox, v => _cfg.MicTranslation = v);
         WireCheck(TranslateIncomingBox, v => _cfg.DesktopTranslation = v);
         WireCheck(TranslationOnlyBox, v => _cfg.TranslationOnly = v);
@@ -671,6 +674,7 @@ public sealed partial class MainPage : Page
             TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
 
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
+            DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;
             ShowTranscriptionBox.IsOn = _cfg.FeedShowTranscription;
             TranslateMySpeechBox.IsOn = _cfg.MicTranslation;
             TranslateIncomingBox.IsOn = _cfg.DesktopTranslation;
@@ -975,6 +979,15 @@ public sealed partial class MainPage : Page
         _manualTypingOn = true;
         _lastManualKeystroke = DateTime.UtcNow;
         _manualClearUntil = DateTime.MinValue;
+        LogTypingDebug("manual keystroke -> true");
+    }
+
+    // FORK: debug log for a stuck typing indicator — reason lines at the
+    // manual state transitions, gated by the setting (see AppConfig).
+    private void LogTypingDebug(string message)
+    {
+        if (_cfg.DebugTypingLogs)
+            Log.Debug($"[OSC] Typing: {message}");
     }
 
     private static bool IsTypingKey(KeyRoutedEventArgs e)
@@ -1031,6 +1044,7 @@ public sealed partial class MainPage : Page
         else if (!_manualTypingOn && now < _manualClearUntil)
         {
             _engine.SetTyping(false);
+            LogTypingDebug("manual repeat false");
         }
     }
 
@@ -1041,6 +1055,7 @@ public sealed partial class MainPage : Page
         _manualTypingOn = false;
         _manualClearUntil = DateTime.UtcNow.AddSeconds(6);
         _engine.SetTyping(false);
+        LogTypingDebug("manual clear -> false");
     }
 
     private void StopTypingIndicator() => ClearManualTyping();
