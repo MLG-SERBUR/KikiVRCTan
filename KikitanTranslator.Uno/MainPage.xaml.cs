@@ -513,7 +513,7 @@ public sealed partial class MainPage : Page
         RecognizerCombo.ItemsSource = new List<LangOption>
             { new("0", "Bing (default)"), new("1", "Groq"), new("2", "Gemini") };
         TranslatorCombo.ItemsSource = new List<LangOption>
-            { new("0", "Google"), new("1", "Groq"), new("2", "Gemini") };
+            { new("0", "Google"), new("1", "Groq") }; // FORK: Gemini translator is a stub (GeminiStub.Translate returns ""), so it is not offered; Gemini stays in the recognizer list, which is a real implementation.
 
         foreach (var cb in _sourceCombos)
         {
@@ -673,7 +673,7 @@ public sealed partial class MainPage : Page
             SelectByCode(FromComboSettings, _cfg.SourceLanguage);
             SelectByCode(TargetCombo, _cfg.SpeechToTextOnly ? ConfigObject.TranscriptionOnlyTarget : _cfg.TargetLanguage);
             RecognizerCombo.SelectedIndex = Math.Clamp(_cfg.Recognizer, 0, 2);
-            TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 2);
+            TranslatorCombo.SelectedIndex = Math.Clamp(_cfg.Translator, 0, 1); // FORK: 2 was the Gemini stub translator, removed; a saved 2 falls back to Groq (1).
 
             SendToChatboxBox.IsChecked = _cfg.SendToChatbox;
             DebugTypingLogsBox.IsChecked = _cfg.DebugTypingLogs;

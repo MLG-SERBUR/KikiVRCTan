@@ -499,7 +499,7 @@ public sealed class AppEngine : IDisposable
             }
             return new GroqTranslator();
         }
-        if (cfg.Translator == 2) return new GeminiStub();
+        // FORK: Translator == 2 was the Gemini stub (GeminiStub.Translate returns ""), removed from the UI; a saved 2 falls through to Google.
         return new GoogleTranslate();
     }
 

@@ -33,7 +33,13 @@ heap, working set, private bytes) from the same benchmark work.
   `IsCustomizationSupported`).
 - `AppEngine.cs` — pipeline orchestration, mirrors upstream `Photino/Manager`
   (same recognizers/translators/capture, chatbox + OSC outputs, mic fallback
-  watcher, overlay process launch). Adds the translation feed as a plain
+  watcher, overlay process launch). Translator choice is Google (0) or Groq
+  (1) only — the Gemini translator was never implemented upstream
+  (`GeminiStub.Translate` returns `""`), so it was removed from the
+  translator dropdown (a saved `2` falls back to Groq in the UI and to
+  Google in `CreateTranslator`); Gemini stays in the recognizer list, whose
+  `Recognizers/Gemini.cs` is a real 236-line Live implementation, and the
+  Gemini API key box stays for it. Adds the translation feed as a plain
   `IOutput` (`Custom`) on both mic and desktop pipelines, and pushes feed
   frames to the overlay through the `kikitan-feed` pipe. Own mic is always
   in the feed. The feed outputs also surface live (interim) transcription
