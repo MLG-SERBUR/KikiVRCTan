@@ -148,8 +148,10 @@ heap, working set, private bytes) from the same benchmark work.
   OffContent="" and MinWidth="0", so each ToggleSwitch is just the
   52px switch (no On/Off text); measured Grid 239 wide, and the labels
   only start wrapping once the pane narrows below 239, i.e. when the
-  divider is actually at the toggle. The Overlay toggles were left
-  alone (each row its own Grid). The VRChat checkboxes stay checkboxes in Settings. API keys are
+  divider is actually at the toggle. The same three attributes were
+  later applied to all nine Overlay toggles (Desktop / HMD / Left /
+  Right sections) at the user's request, so every ToggleSwitch in the
+  app is now just the 52px switch. The VRChat checkboxes stay checkboxes in Settings. API keys are
   plain text boxes, not password fields, so keys can be seen and pasted.
   Display holds the log font size and the max log entries
   (`log_max_entries`, 10–1000). Start/Stop and Restart to

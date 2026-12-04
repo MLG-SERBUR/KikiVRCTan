@@ -161,7 +161,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DesktopOverlayLabel" Text="Desktop overlay" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="DesktopOverlayBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="DesktopOverlayBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -169,7 +169,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="DesktopOverlayHideWhenSteamVrLabel" Text="Hide when SteamVR is active" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="DesktopOverlayHideWhenSteamVrBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="DesktopOverlayHideWhenSteamVrBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -204,7 +204,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ShowOriginalDesktopLabel" Text="Show original transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="ShowOriginalDesktopBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="ShowOriginalDesktopBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                         </StackPanel>
                     </Expander>
@@ -219,7 +219,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="HmdEnabledLabel" Text="Enabled" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="HmdEnabledBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="HmdEnabledBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -314,7 +314,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ShowOriginalHmdLabel" Text="Show original transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="ShowOriginalHmdBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="ShowOriginalHmdBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                         </StackPanel>
                     </Expander>
@@ -329,7 +329,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="LeftEnabledLabel" Text="Enabled" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="LeftEnabledBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="LeftEnabledBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -424,7 +424,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ShowOriginalLeftLabel" Text="Show original transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="ShowOriginalLeftBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="ShowOriginalLeftBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                         </StackPanel>
                     </Expander>
@@ -439,7 +439,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="RightEnabledLabel" Text="Enabled" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="RightEnabledBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="RightEnabledBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                             <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
@@ -534,7 +534,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="ShowOriginalRightLabel" Text="Show original transcription" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch x:Name="ShowOriginalRightBox" Grid.Column="1" />
+                                <ToggleSwitch x:Name="ShowOriginalRightBox" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
                             </Grid>
                         </StackPanel>
                     </Expander>
