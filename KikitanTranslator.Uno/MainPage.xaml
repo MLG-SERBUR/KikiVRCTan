@@ -128,7 +128,7 @@
                     </StackPanel>
                     <Grid HorizontalAlignment="Left" RowSpacing="6" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>

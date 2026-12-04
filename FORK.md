@@ -122,17 +122,18 @@ heap, working set, private bytes) from the same benchmark work.
   toggle sits on the right of its label (label wraps if the row is too
   narrow). The three Main toggles (show transcription, translate my
   speech, translate incoming speech) share one Grid, left-aligned, with
-  both columns `Auto`, so the toggle column is sized to the longest
-  label instead of stretching across the whole pane — before, each row
-  was its own stretched Grid and the toggle sat at the far right with a
-  huge gap, so the labels wrapped while there was still space for the
-  divider to close. (First attempt kept a `*` label column, which still
-  stretches the Grid to the pane width — a `*` column makes the Grid's
-  desired width the available width, so the left-alignment did nothing.
-  Both columns `Auto` is what actually sizes the Grid to its content;
-  the labels still wrap when the pane narrows below the content width,
-  because the Grid is then arranged narrower than desired and the
-  wrapping TextBlocks shrink.) The VRChat checkboxes stay checkboxes in Settings. API keys are
+  a `*` label column and an `Auto` toggle column, so the toggle column
+  is sized to the longest label instead of stretching across the whole
+  pane — before, each row was its own stretched Grid and the toggle sat
+  at the far right with a huge gap, so the labels wrapped while there
+  was still space for the divider to close. The `*` column does NOT
+  stretch the Grid: measured with a Uno Skia harness (Wine cannot run
+  WinAppSDK — it needs Microsoft.WindowsAppRuntime.dll), the Grid is
+  341 wide at pane widths 600 and 400, and only shrinks (labels
+  wrapping, toggle moving left) once the pane narrows below the content
+  width. A both-`Auto` attempt (049d5a6) was reverted: it never shrinks,
+  so at a 200-wide pane the Grid stays 341 and the toggle is clipped
+  off the pane edge instead of the labels wrapping. The VRChat checkboxes stay checkboxes in Settings. API keys are
   plain text boxes, not password fields, so keys can be seen and pasted.
   Display holds the log font size and the max log entries
   (`log_max_entries`, 10–1000). Start/Stop and Restart to
