@@ -81,6 +81,12 @@ public sealed class AppEngine : IDisposable
         {
             _isMuted = muted;
             MuteChanged?.Invoke(muted);
+            // FORK: mute-to-end-sentence — closing the mic finalizes the
+            // in-progress utterance (after a short tail window for the last
+            // word) instead of waiting for the recognizer's next result.
+            // NotifyGateClosed no-ops when the gate is open (DisableWhenMuted
+            // off) or nothing is in progress; mic Kikitan only.
+            if (muted) _microphoneKikitan?.NotifyGateClosed();
         };
         _oscWatcher.Start();
 

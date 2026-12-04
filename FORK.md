@@ -269,7 +269,21 @@ heap, working set, private bytes) from the same benchmark work.
   the real transcript final, and that empty final must not clear it.
   Muting mid-utterance still cuts it off at the last good interim and
   the in-flight translation still sends; typed text bypasses the gate
-  (explicit user action, works while muted).
+  (explicit user action, works while muted). Mute-to-end-sentence
+  (Yakutan-style): closing the mic now finalizes the in-progress
+  utterance on the mute event itself (`AppEngine` calls
+  `Kikitan.NotifyGateClosed()` from the `MuteStatusChanged` handler),
+  instead of waiting for the recognizer's next result — the old code
+  only cut off when another interim arrived, so a final with no interim
+  after it could still carry post-mute speech. A 200ms tail window
+  keeps the gate open for the in-progress utterance only, so the last
+  word (already in flight in the recognizer — the OS mic keeps running
+  while VRChat is muted) still lands; the tail never starts a new
+  utterance from muted-period audio. A one-shot timer then cuts off at
+  the last interim; the cut-off and the recognizer's final share one
+  lock (`_gateLock`) so exactly one of them finalizes the utterance.
+  Unmuting inside the tail cancels the cut-off. Mic pipeline only;
+  only active when "disable when muted" is on.
 
 **`KikitanTranslator.Overlay`** — additive + small marked edits:
 

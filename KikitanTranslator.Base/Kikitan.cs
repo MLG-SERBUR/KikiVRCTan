@@ -41,6 +41,23 @@ public class Kikitan : IDisposable
     // Groq sends an empty final at speech-end before the real transcript
     // final, and that empty final must not clear it.
     private bool _utteranceMuted;
+    // FORK: mute-to-end-sentence tail window (Yakutan-style). When the gate
+    // closes (user mutes), the mic capture keeps running — VRChat's mute
+    // doesn't stop the OS mic — so the last word is still in flight in the
+    // recognizer. NotifyGateClosed() opens a 200ms tail during which
+    // interims for the in-progress utterance still pass the gate, then
+    // CutOffAfterTail() finalizes at the last interim. The tail only
+    // extends an utterance that started while unmuted; it never starts
+    // a new one from muted-period audio.
+    private const int MuteTailMs = 200;
+    private DateTime _tailUntil = DateTime.MinValue;
+    private Timer? _tailTimer;
+    // FORK: the mute notification (OscWatcher thread) and the tail timer
+    // (thread-pool) both touch the utterance flags, while recognition
+    // results arrive on the recognizer's thread. One lock guards the
+    // gate decision so exactly one of the recognizer's final and the
+    // tail cut-off finalizes an utterance — never both.
+    private readonly object _gateLock = new object();
     // FORK: set by ManualTranslate. Typed text is an explicit user action,
     // not mic input, so it bypasses the mute gate and leaves mic utterance
     // state (including a pending cut-off suppression) untouched.
@@ -108,6 +125,10 @@ public class Kikitan : IDisposable
         _recognizer.Stop();
         _running = false;
         StopSpeechTyping();
+        // FORK: a pending mute tail must not finalize after stop.
+        _tailTimer?.Dispose();
+        _tailTimer = null;
+        _tailUntil = DateTime.MinValue;
 
         Log.Information("[KKTN] Kikitan has stopped");
     }
@@ -128,84 +149,114 @@ public class Kikitan : IDisposable
         // gate reopens starts a new utterance, even if the recognizer has
         // not segmented yet. Utterances that never passed the gate are
         // still dropped.
+        // FORK: the tail window (see _tailUntil) is part of "passing the
+        // gate" for an in-progress utterance only — an interim that arrives
+        // within 200ms of the mute still counts, so the last word lands.
+        // The cut-off itself is now driven by NotifyGateClosed() +
+        // CutOffAfterTail() on the mute event, not by waiting for the next
+        // interim; the interim-triggered cut-off below stays as the fallback
+        // for a gate close with no mute event. The whole decision runs under
+        // _gateLock and only captures text to finalize — ProcessFinal runs
+        // after the lock, so the blocking translation never holds it.
         bool gateOpen = _shouldProcess == null || _shouldProcess();
         bool isManual = false;
-        if (!final)
+        string? cutoffToFinalize = null;
+        bool drop = false;
+        lock (_gateLock)
         {
-            if (_cutOff)
+            bool tailOpen = _utteranceStarted && DateTime.UtcNow < _tailUntil;
+            bool passesGate = gateOpen || tailOpen;
+            if (!final)
             {
-                if (!gateOpen)
+                if (_cutOff)
+                {
+                    if (!passesGate)
+                    {
+                        _utteranceMuted = true;
+                        Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
+                        drop = true;
+                    }
+                    else
+                    {
+                        _cutOff = false;
+                        _utteranceMuted = false;
+                        _utteranceStarted = true;
+                        if (text.Length > 0) _lastInterim = text;
+                    }
+                }
+                else if (passesGate)
+                {
+                    _utteranceMuted = false;
+                    _utteranceStarted = true;
+                    if (text.Length > 0) _lastInterim = text;
+                }
+                else if (_utteranceStarted)
+                {
+                    _cutOff = true;
+                    _utteranceMuted = true;
+                    _utteranceStarted = false;
+                    cutoffToFinalize = _lastInterim;
+                    _lastInterim = "";
+                }
+                else
                 {
                     _utteranceMuted = true;
                     Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
-                    return;
+                    drop = true;
                 }
-                _cutOff = false;
-                _utteranceMuted = false;
-                _utteranceStarted = true;
-                if (text.Length > 0) _lastInterim = text;
             }
-            else if (gateOpen)
+            else
             {
-                _utteranceMuted = false;
-                _utteranceStarted = true;
-                if (text.Length > 0) _lastInterim = text;
-            }
-            else if (_utteranceStarted)
-            {
-                _cutOff = true;
-                _utteranceMuted = true;
-                _utteranceStarted = false;
-                var cutoff = _lastInterim;
-                _lastInterim = "";
-                if (cutoff.Length > 0)
+                isManual = _manualBypass;
+                _manualBypass = false;
+                if (!isManual)
                 {
-                    Log.Debug($"[KKTN] Utterance cut off by gate: desktop={_isLoopback}, chars={cutoff.Length}");
-                    ProcessFinal(cutoff);
+                    if (_cutOff)
+                    {
+                        _cutOff = false;
+                        Log.Debug($"[KKTN] Final suppressed after gate cut-off: desktop={_isLoopback}");
+                        drop = true;
+                    }
+                    else if (_utteranceMuted)
+                    {
+                        // FORK: the utterance's audio was captured while the gate
+                        // was closed — drop the final even though the gate is open
+                        // now. Do not clear the flag here: Groq sends an empty
+                        // final at speech-end before the real transcript final,
+                        // and that empty final must not clear it. Only an interim
+                        // passing the gate (a clean utterance after the reopen)
+                        // clears it.
+                        Log.Debug($"[KKTN] Final dropped: utterance was muted: desktop={_isLoopback}");
+                        drop = true;
+                    }
+                    else if (!_utteranceStarted && !gateOpen)
+                    {
+                        Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
+                        drop = true;
+                    }
+                    else
+                    {
+                        _utteranceStarted = false;
+                        _lastInterim = "";
+                    }
+                }
+            }
+        }
+        if (!final)
+        {
+            if (drop) return;
+            if (cutoffToFinalize != null)
+            {
+                if (cutoffToFinalize.Length > 0)
+                {
+                    Log.Debug($"[KKTN] Utterance cut off by gate: desktop={_isLoopback}, chars={cutoffToFinalize.Length}");
+                    ProcessFinal(cutoffToFinalize);
                 }
                 else Log.Debug($"[KKTN] Utterance cut off by gate with no interim to finalize: desktop={_isLoopback}");
                 return;
             }
-            else
-            {
-                _utteranceMuted = true;
-                Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
-                return;
-            }
         }
-        else
-        {
-            isManual = _manualBypass;
-            _manualBypass = false;
-            if (!isManual)
-            {
-                if (_cutOff)
-                {
-                    _cutOff = false;
-                    Log.Debug($"[KKTN] Final suppressed after gate cut-off: desktop={_isLoopback}");
-                    return;
-                }
-                if (_utteranceMuted)
-                {
-                    // FORK: the utterance's audio was captured while the gate
-                    // was closed — drop the final even though the gate is open
-                    // now. Do not clear the flag here: Groq sends an empty
-                    // final at speech-end before the real transcript final,
-                    // and that empty final must not clear it. Only an interim
-                    // passing the gate (a clean utterance after the reopen)
-                    // clears it.
-                    Log.Debug($"[KKTN] Final dropped: utterance was muted: desktop={_isLoopback}");
-                    return;
-                }
-                if (!_utteranceStarted && !gateOpen)
-                {
-                    Log.Debug($"[KKTN] Recognition dropped by gate: desktop={_isLoopback}, final={final}");
-                    return;
-                }
-                _utteranceStarted = false;
-                _lastInterim = "";
-            }
-        }
+        else if (drop) return;
         if (!final)
         {
             // FORK: mic interims mean the user is speaking — show the typing
@@ -236,6 +287,59 @@ public class Kikitan : IDisposable
         }
 
         ProcessFinal(text, isManual);
+    }
+
+    // FORK: mute-to-end-sentence (Yakutan-style), called by AppEngine when
+    // the mic mute flips on. If the gate is actually closed (DisableWhenMuted
+    // on — otherwise the gate is open and there is nothing to do) and an
+    // utterance is in progress, open the tail window and arm a one-shot
+    // timer: interims arriving inside the window still pass the gate, so
+    // the last word — already in flight in the recognizer — lands, then
+    // CutOffAfterTail finalizes at the last interim. Mic pipeline only;
+    // AppEngine never calls this on the desktop (incoming) Kikitan.
+    // No-ops when nothing is in progress: muted-period audio is still
+    // dropped by the gate logic in OnRecognition.
+    public void NotifyGateClosed()
+    {
+        if (_shouldProcess == null || _shouldProcess()) return;
+        lock (_gateLock)
+        {
+            if (!_utteranceStarted) return;
+            _tailUntil = DateTime.UtcNow.AddMilliseconds(MuteTailMs);
+        }
+        _tailTimer?.Dispose();
+        _tailTimer = new Timer(_ => CutOffAfterTail(), null, MuteTailMs, Timeout.Infinite);
+        Log.Debug($"[KKTN] Gate closed, tail window open: desktop={_isLoopback}, tailMs={MuteTailMs}");
+    }
+
+    // FORK: tail cut-off. Runs once, MuteTailMs after the mute. Claims the
+    // utterance under _gateLock (same lock as OnRecognition's gate decision)
+    // so the recognizer's final and this cut-off can't both finalize it:
+    // if the final already arrived, _utteranceStarted is false and this
+    // does nothing; if the user unmuted in the meantime, the gate is open
+    // again and the cut-off is cancelled. The captured text is finalized
+    // after the lock, and _cutOff suppresses the recognizer's later final.
+    private void CutOffAfterTail()
+    {
+        string? cutoff = null;
+        lock (_gateLock)
+        {
+            _tailUntil = DateTime.MinValue;
+            if (!_utteranceStarted) return;
+            if (_shouldProcess == null || _shouldProcess()) return;
+            _cutOff = true;
+            _utteranceMuted = true;
+            _utteranceStarted = false;
+            cutoff = _lastInterim;
+            _lastInterim = "";
+        }
+        if (cutoff == null) return;
+        if (cutoff.Length > 0)
+        {
+            Log.Debug($"[KKTN] Utterance cut off by mute tail: desktop={_isLoopback}, chars={cutoff.Length}");
+            ProcessFinal(cutoff);
+        }
+        else Log.Debug($"[KKTN] Utterance cut off by mute tail with no interim to finalize: desktop={_isLoopback}");
     }
 
     private void ProcessFinal(string text, bool manual = false)
@@ -372,6 +476,10 @@ public class Kikitan : IDisposable
     {
         _running = false;
         StopSpeechTyping();
+        // FORK: a pending mute tail must not finalize after dispose.
+        _tailTimer?.Dispose();
+        _tailTimer = null;
+        _tailUntil = DateTime.MinValue;
         _recognizer.Dispose();
         _translator.Dispose();
     }
