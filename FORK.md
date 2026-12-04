@@ -151,7 +151,10 @@ heap, working set, private bytes) from the same benchmark work.
   divider is actually at the toggle. The same three attributes were
   later applied to all nine Overlay toggles (Desktop / HMD / Left /
   Right sections) at the user's request, so every ToggleSwitch in the
-  app is now just the 52px switch. The VRChat checkboxes stay checkboxes in Settings. API keys are
+  app is now just the 52px switch. Pivot content: the three views'
+  root StackPanels had Padding="8", insetting the content 8px on each
+  side of the Pivot; removed at the user's request (Dec 4) so the
+  content spans the full Pivot width. The VRChat checkboxes stay checkboxes in Settings. API keys are
   plain text boxes, not password fields, so keys can be seen and pasted.
   Display holds the log font size and the max log entries
   (`log_max_entries`, 10–1000). Start/Stop and Restart to
