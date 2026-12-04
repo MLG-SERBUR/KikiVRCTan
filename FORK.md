@@ -133,7 +133,17 @@ heap, working set, private bytes) from the same benchmark work.
   wrapping, toggle moving left) once the pane narrows below the content
   width. A both-`Auto` attempt (049d5a6) was reverted: it never shrinks,
   so at a 200-wide pane the Grid stays 341 and the toggle is clipped
-  off the pane edge instead of the labels wrapping. The VRChat checkboxes stay checkboxes in Settings. API keys are
+  off the pane edge instead of the labels wrapping. The real cause of
+  the early pushing (user, Dec 4, was on 85a561e): a ToggleSwitch is
+  154px wide by default — the 40px switch plus the On/Off text plus a
+  MinWidth that pads the rest — so the Grid was 341 and the divider
+  started pushing the toggles while still ~100px from the visible
+  switch. Fix (18e0b8c+): the three Main toggles set OnContent="",
+  OffContent="" and MinWidth="0", so each ToggleSwitch is just the
+  52px switch (no On/Off text); measured Grid 239 wide, and the labels
+  only start wrapping once the pane narrows below 239, i.e. when the
+  divider is actually at the toggle. The Overlay toggles were left
+  alone (each row its own Grid). The VRChat checkboxes stay checkboxes in Settings. API keys are
   plain text boxes, not password fields, so keys can be seen and pasted.
   Display holds the log font size and the max log entries
   (`log_max_entries`, 10–1000). Start/Stop and Restart to
