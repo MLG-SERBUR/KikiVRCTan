@@ -101,13 +101,15 @@ heap, working set, private bytes) from the same benchmark work.
   settings column, tap it to hide/show the log; the 20px strip stays
   grabbable by touch either way.
   One scrolling page of VRCT-style collapsible sections instead of tabs,
-  split into three views in the same window: Main (Control, Send text,
-  Languages — all start expanded), Overlay (Desktop, HMD, Left hand, Right
-  hand, — each a collapsed Expander), and Settings (Voice, VRChat, API keys, Display — all start
+  split into three views in the same window: Main (Control, Languages —
+  all start expanded), Overlay (Desktop, HMD, Left hand, Right hand, —
+  each a collapsed Expander), and Settings (Voice, VRChat, API keys, Display — all start
   collapsed), switched by a WinUI Pivot at
   the top of the left column (the Windows Phone metro pivot; each PivotItem
   holds its view's ScrollViewer, so no code reacts to the switch). Control holds Start/Stop
-  and Send text; Languages holds the From dropdown, the To dropdown, and
+  on the left and the UI-language button right-aligned; the Send text box
+  lives at the top of the feed (right column), not in Main, so it is
+  always visible next to the log. Languages holds the From dropdown, the To dropdown, and
   the target-language quick buttons under it. Main also holds the Advanced
   options as plain ToggleSwitch rows — show transcription, translate
   my/incoming speech — moved out of the Settings Voice section so they

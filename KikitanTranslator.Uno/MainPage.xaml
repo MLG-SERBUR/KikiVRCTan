@@ -54,12 +54,17 @@
                                   HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                 <StackPanel Spacing="12">
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
-                        <local:LeftWrapPanel HorizontalAlignment="Stretch" ItemSpacing="6" LineSpacing="6">
+                        <Grid HorizontalAlignment="Stretch" ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <Button x:Name="StartStopButton" Content="Start" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     HorizontalAlignment="Left" MinHeight="36" Padding="8,4" Click="StartStopButton_Click" />
-                            <Button x:Name="LangButton" MinHeight="36" Padding="8,4" Click="LangButton_Click"
-                                    HorizontalAlignment="Left">
+                            <Button x:Name="LangButton" Grid.Column="2" MinHeight="36" Padding="8,4" Click="LangButton_Click"
+                                    HorizontalAlignment="Right">
                                 <Grid ColumnSpacing="6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -69,25 +74,13 @@
                                     <TextBlock x:Name="LangName" Grid.Column="1" VerticalAlignment="Center" Text="English" TextWrapping="Wrap" />
                                 </Grid>
                             </Button>
-                        </local:LeftWrapPanel>
+                        </Grid>
                         <TextBlock x:Name="StatusText" Text="Stopped" Margin="0,6,0,0" />
                         <TextBlock x:Name="MutedText" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Margin="0,2,0,0" />
                         <Button x:Name="UpdateButton" Content="Restart to update" ContentTemplate="{StaticResource ButtonTextTemplate}"
                                 Style="{StaticResource AccentButtonStyle}"
                                 HorizontalAlignment="Stretch" MinHeight="36" Padding="8,4" Margin="0,6,0,0"
                                 Visibility="Collapsed" Click="UpdateButton_Click" />
-                    </StackPanel>
-                    <StackPanel HorizontalAlignment="Stretch" Spacing="6">
-                        <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MinWidth="0" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="ManualBox" MinWidth="0" HorizontalAlignment="Stretch"
-                                     KeyDown="ManualBox_KeyDown" TextChanged="ManualBox_TextChanged" />
-                            <Button x:Name="SendButton" Grid.Column="1" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
-                                    Width="76" MinHeight="36" Padding="6,4" Margin="6,0,0,0" Click="SendButton_Click" />
-                        </Grid>
                     </StackPanel>
                     <StackPanel HorizontalAlignment="Stretch" Spacing="6">
                         <Grid Margin="0,0,0,6">
@@ -694,16 +687,36 @@
             </Border>
         </Grid>
 
-        <ScrollViewer x:Name="FeedScroll" Grid.Column="2"
-                      HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
-                      Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-            <ItemsRepeater x:Name="FeedList" HorizontalAlignment="Stretch"
-                           ItemTemplate="{StaticResource FeedItemTemplate}">
-                <ItemsRepeater.Layout>
-                    <StackLayout Orientation="Vertical" />
-                </ItemsRepeater.Layout>
-            </ItemsRepeater>
-        </ScrollViewer>
+        <!-- FORK: the chatbox send box lives at the top of the feed
+             (not in the Main pivot) so it is always visible next to
+             the log. ManualBox/SendButton keep their names, so the
+             code-behind wiring is unchanged. -->
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch" Margin="8,8,8,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="0" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="ManualBox" MinWidth="0" HorizontalAlignment="Stretch"
+                         KeyDown="ManualBox_KeyDown" TextChanged="ManualBox_TextChanged" />
+                <Button x:Name="SendButton" Grid.Column="1" Content="Send" ContentTemplate="{StaticResource ButtonTextTemplate}"
+                        Width="76" MinHeight="36" Padding="6,4" Margin="6,0,0,0" Click="SendButton_Click" />
+            </Grid>
+            <ScrollViewer x:Name="FeedScroll" Grid.Row="1"
+                          HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled"
+                          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+                <ItemsRepeater x:Name="FeedList" HorizontalAlignment="Stretch"
+                               ItemTemplate="{StaticResource FeedItemTemplate}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Orientation="Vertical" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </ScrollViewer>
+        </Grid>
 
       </Grid>
     </Grid>

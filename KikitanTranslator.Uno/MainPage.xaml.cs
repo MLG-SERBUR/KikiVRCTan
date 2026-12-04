@@ -276,7 +276,8 @@ public sealed partial class MainPage : Page
         ViewPivot.MaxWidth = paneWidth;
         MainScroll.MaxWidth = paneWidth;
         SettingsScroll.MaxWidth = paneWidth;
-        ManualBox.MaxWidth = Math.Max(0, paneWidth - 16 - SendButton.Width - 6);
+        // FORK: ManualBox no longer lives in the pane (it moved to the
+        // top of the feed), so it is not capped by the pane width.
     }
 
     private void SplitterThumb_DragDelta(object sender, DragDeltaEventArgs e)
