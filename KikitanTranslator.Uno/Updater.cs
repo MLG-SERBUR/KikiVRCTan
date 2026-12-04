@@ -27,15 +27,29 @@ public sealed class Updater
 
     // FORK: one check at a time — a manual click during the startup
     // check (or a double click) joins the in-flight one instead of
-    // downloading the same zip twice to the same temp path.
+    // downloading the same zip twice to the same temp path. The lock
+    // makes the check-and-set atomic: without it the startup check
+    // (thread-pool) and a button click (UI thread) could both pass
+    // the in-flight test and start two downloads.
+    private readonly object _checkLock = new();
     private Task<UpdateCheckResult>? _inFlight;
 
     public Task<UpdateCheckResult> CheckAsync()
     {
-        if (_inFlight is { IsCompleted: false })
+        lock (_checkLock)
+        {
+            // FORK: an update already downloaded and waiting for
+            // restart is not downloaded again — return UpdateReady
+            // straight away. (The local version.txt still reads old
+            // until the restart, so without this every later check
+            // would re-download the same zip.)
+            if (_downloadedZip != null && File.Exists(_downloadedZip))
+                return Task.FromResult(UpdateCheckResult.UpdateReady);
+            if (_inFlight is { IsCompleted: false })
+                return _inFlight;
+            _inFlight = CheckAsyncCore();
             return _inFlight;
-        _inFlight = CheckAsyncCore();
-        return _inFlight;
+        }
     }
 
     private async Task<UpdateCheckResult> CheckAsyncCore()

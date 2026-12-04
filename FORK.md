@@ -370,7 +370,13 @@ progress, "Downloading update...") shows live where the status is. An update
 found shows the "Restart to update" button and "Update downloaded"
 as before. One check at a time: a manual click during the startup check (or
 a double click) joins the in-flight one instead of downloading the same zip
-twice to the same temp path. The zip also ships a
+twice to the same temp path — the check-and-set is under a lock, since the
+startup check runs on a thread-pool thread and a button click on the UI
+thread, so without it both could pass the in-flight test and start two
+downloads. And once an update is downloaded and waiting for restart, a
+later check returns UpdateReady straight away without downloading again
+(the local version.txt still reads old until the restart, so without this
+every later check would re-download the same zip). The zip also ships a
 `manifest.txt` listing every shipped file; on update the app deletes files
 the old manifest lists but the new one doesn't, so files a release stops
 shipping don't linger. Only ever-listed shipped files are deleted — user
