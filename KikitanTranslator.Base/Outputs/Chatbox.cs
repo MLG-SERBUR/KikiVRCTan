@@ -12,36 +12,65 @@ public class Chatbox : IOutput
     // in VRChat with two independent writers; the log tags which one sent
     // each value so a stuck indicator can be traced to its writer.
     private readonly string _name;
+    private readonly Action? _onManualSendCompleted;
 
     // FORK: VRChat listens on UDP 9000, hardcoded on their end and not
     // configurable. The old configurable port only served to silently break
     // the chatbox, so it is fixed here.
-    public Chatbox(string name = "")
+    public Chatbox(string name = "", Action? onManualSendCompleted = null)
     {
         OscConnectionSettings.SendPort = 9000;
         _name = name;
+        _onManualSendCompleted = onManualSendCompleted;
     }
     
     public void Send(string recognized, string translated, bool final)
     {
         try
         {
-            // FORK: no typing indicator here. Typing is driven by MainForm
-            // keystrokes (Send box, via SetTyping) and by Kikitan mic
-            // interims/finals (via the onTyping callback) — never by a send,
-            // so a typed send can't re-trigger it and a failed translation
-            // can't leave it stuck on (Kikitan clears it on every mic-final
-            // exit, including failure).
-            if (!final && !AppConfig.ConfigObject.SendWithoutWaitingForFinish) return;
-            
-            if (AppConfig.ConfigObject.SpeechToTextOnly) OscChatbox.SendMessage(recognized, true);
-            else if (AppConfig.ConfigObject.TranslationOnly) OscChatbox.SendMessage(translated, true);
-            else OscChatbox.SendMessage(FormatMessage(recognized, translated), true);
-            Log.Debug($"[OSC]  Chatbox send completed: final={final}, sourceChars={recognized.Length}, translationChars={translated.Length}");
+            // Regular speech sends do not change typing. Manual sends use
+            // SendManual so their False is emitted immediately before the
+            // translated message.
+            SendCore(recognized, translated, final);
         } catch (Exception e)
         {
             Log.Error($"[OSC]  Error sending OSC message! Reason: {e}");
         }
+    }
+
+    // Manual sends clear typing immediately before the message is emitted,
+    // so VRChat observes the same ordering as the manual-send path expects.
+    public void SendManual(string recognized, string translated)
+    {
+        try
+        {
+            SetTyping(false);
+            SendCore(recognized, translated, true);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error sending manual OSC message! Reason: {e}");
+        }
+        finally
+        {
+            _onManualSendCompleted?.Invoke();
+        }
+    }
+
+    public void ManualSendFailed()
+    {
+        try { SetTyping(false); }
+        finally { _onManualSendCompleted?.Invoke(); }
+    }
+
+    private static void SendCore(string recognized, string translated, bool final)
+    {
+        if (!final && !AppConfig.ConfigObject.SendWithoutWaitingForFinish) return;
+
+        if (AppConfig.ConfigObject.SpeechToTextOnly) OscChatbox.SendMessage(PrepareArabic(recognized), true);
+        else if (AppConfig.ConfigObject.TranslationOnly) OscChatbox.SendMessage(PrepareArabic(translated), true);
+        else OscChatbox.SendMessage(FormatMessage(recognized, translated), true);
+        Log.Debug($"[OSC]  Chatbox send completed: final={final}, sourceChars={recognized.Length}, translationChars={translated.Length}");
     }
 
     // FORK: typing indicator on its own, with no message attached. Used
@@ -72,7 +101,7 @@ public class Chatbox : IOutput
     {
         try
         {
-            OscChatbox.SendMessage(text, true);
+            OscChatbox.SendMessage(PrepareArabic(text), true);
             Log.Debug($"[OSC]  Chatbox verbatim send completed: chars={text.Length}");
         }
         catch (Exception e)
@@ -81,13 +110,39 @@ public class Chatbox : IOutput
         }
     }
 
+    public void SendManualVerbatim(string text)
+    {
+        try
+        {
+            SetTyping(false);
+            OscChatbox.SendMessage(PrepareArabic(text), true);
+            Log.Debug($"[OSC]  Chatbox verbatim send completed: chars={text.Length}");
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[OSC]  Error sending OSC message! Reason: {e}");
+        }
+        finally
+        {
+            _onManualSendCompleted?.Invoke();
+        }
+    }
+
     // FORK: in the chatbox, inline parentheses around RTL text break the bidi
     // ordering. When either side is RTL, put the transcription on its own
     // line instead, no parentheses.
     private static string FormatMessage(string recognized, string translated)
-        => IsRtl(recognized) || IsRtl(translated)
+    {
+        bool rtl = IsRtl(recognized) || IsRtl(translated);
+        recognized = PrepareArabic(recognized);
+        translated = PrepareArabic(translated);
+        return rtl
             ? $"{translated}\n{recognized}"
             : $"{translated} ({recognized})";
+    }
+
+    private static string PrepareArabic(string text)
+        => ArabicRt.Arabic.ContainsArabic(text) ? ArabicRt.Arabic.Fix(text) : text;
 
     private static bool IsRtl(string text) => text.Any(c => c is >= '\u0590' and <= '\u08FF');
 

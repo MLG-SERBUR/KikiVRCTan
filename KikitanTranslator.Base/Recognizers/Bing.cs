@@ -19,6 +19,7 @@ public class Bing : IRecognizer
 
     private WebsocketClient _client;
     private ICapture _capture;
+    private readonly Func<bool>? _shouldSilenceAudio;
     
     private RecognizerStatus _status;
 
@@ -42,9 +43,10 @@ public class Bing : IRecognizer
     private bool _stopRequested;
     private int _reconnectAttempts;
 
-    public Bing(ICapture capture)
+    public Bing(ICapture capture, Func<bool>? shouldSilenceAudio = null)
     {
         _capture = capture;
+        _shouldSilenceAudio = shouldSilenceAudio;
         _capture.OnDataReceived += OnAudioData;
     }
 
@@ -251,11 +253,12 @@ public class Bing : IRecognizer
 
     private void OnAudioData(float[] samples, bool speech)
     {
+        bool silence = _shouldSilenceAudio?.Invoke() == true;
         var byteArray = new byte[samples.Length * 2]; 
 
         for (int i = 0; i < samples.Length; i++)
         {
-            float sample = samples[i];
+            float sample = silence ? 0 : samples[i];
             if (sample > 1.0f) sample = 1.0f;
             if (sample < -1.0f) sample = -1.0f;
                     

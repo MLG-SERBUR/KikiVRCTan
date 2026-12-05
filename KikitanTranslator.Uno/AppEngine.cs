@@ -34,6 +34,7 @@ public sealed class AppEngine : IDisposable
 
     public event Action<string>? StatusChanged;
     public event Action<bool>? MuteChanged;
+    public event Action? ManualSendCompleted;
 
     private Kikitan? _microphoneKikitan;
     private Kikitan? _desktopKikitan;
@@ -81,12 +82,6 @@ public sealed class AppEngine : IDisposable
         {
             _isMuted = muted;
             MuteChanged?.Invoke(muted);
-            // FORK: mute-to-end-sentence — closing the mic finalizes the
-            // in-progress utterance (after a short tail window for the last
-            // word) instead of waiting for the recognizer's next result.
-            // NotifyGateClosed no-ops when the gate is open (DisableWhenMuted
-            // off) or nothing is in progress; mic Kikitan only.
-            if (muted) _microphoneKikitan?.NotifyGateClosed();
         };
         _oscWatcher.Start();
 
@@ -273,16 +268,17 @@ public sealed class AppEngine : IDisposable
         // the incoming (desktop) pipeline below still runs.
         if (cfg.MicTranslation)
         {
+            Func<bool> silenceMicAudio = () => AppConfig.ConfigObject.DisableWhenMuted && _isMuted;
             IRecognizer rMic = cfg.Recognizer switch
             {
-                1 => new GroqRecognizer(_mic),
-                2 => new Gemini(_mic),
-                _ => new Bing(_mic),
+                1 => new GroqRecognizer(_mic, silenceMicAudio),
+                2 => new Gemini(_mic, silenceMicAudio),
+                _ => new Bing(_mic, silenceMicAudio),
             };
 
             // FORK: speech typing indicator — mic interims drive it via this
             // callback; desktop (incoming) speech and typed text never do.
-            var chatbox = cfg.SendToChatbox ? new Chatbox("mic") : null;
+            var chatbox = cfg.SendToChatbox ? new Chatbox("mic", () => ManualSendCompleted?.Invoke()) : null;
             _microphoneKikitan = new Kikitan(rMic, _translator, errorHandler, false,
                 // FORK: when "disable when muted" is on, drop mic input at recognition
                 // time (no transcription/translation). In-flight items already queued
@@ -313,7 +309,11 @@ public sealed class AppEngine : IDisposable
             {
                 // FORK: no mute check here; muting is enforced at recognition time so
                 // in-flight translations still complete.
-                _microphoneKikitan.AddOutput(new Custom((r, t, f) => chatbox.Send(r, t, f), true));
+                _microphoneKikitan.AddOutput(new Custom(
+                    (r, t, f) => chatbox.Send(r, t, f),
+                    true,
+                    (r, t) => chatbox.SendManual(r, t),
+                    chatbox.ManualSendFailed));
             }
 
             if (cfg.SendUserData) _microphoneKikitan.AddOutput(new OSC("/microphone"));
@@ -418,7 +418,7 @@ public sealed class AppEngine : IDisposable
         {
             Feed.Add(false, text, "");
             if (cfg.SendUserData) new OSC("/microphone").Send(text, "", true);
-            if (cfg.SendToChatbox) ManualChatbox.SendVerbatim(text);
+            if (cfg.SendToChatbox) ManualChatbox.SendManualVerbatim(text);
             return;
         }
         string? translated;
@@ -432,6 +432,7 @@ public sealed class AppEngine : IDisposable
             if (translator == null)
             {
                 StatusChanged?.Invoke("Translator unavailable: check API key");
+                if (cfg.SendToChatbox) ManualChatbox.ManualSendFailed();
                 return;
             }
             try
@@ -443,6 +444,7 @@ public sealed class AppEngine : IDisposable
             {
                 Log.Error(e, "[FORK] Manual translation failed");
                 StatusChanged?.Invoke("Translation failed");
+                if (cfg.SendToChatbox) ManualChatbox.ManualSendFailed();
                 return;
             }
         }
@@ -450,6 +452,7 @@ public sealed class AppEngine : IDisposable
         {
             Log.Warning("[FORK] Manual translation returned no result");
             StatusChanged?.Invoke("Translation failed");
+            if (cfg.SendToChatbox) ManualChatbox.ManualSendFailed();
             return;
         }
 
@@ -457,12 +460,12 @@ public sealed class AppEngine : IDisposable
         // user data, chatbox (which also clears the typing indicator).
         Feed.Add(false, text, translated);
         if (cfg.SendUserData) new OSC("/microphone").Send(text, translated, true);
-        if (cfg.SendToChatbox) ManualChatbox.Send(text, translated, true);
+        if (cfg.SendToChatbox) ManualChatbox.SendManual(text, translated);
     }
 
     // FORK: one chatbox for the manual path (send + typing indicator),
     // created on demand so neither needs the engine started.
-    private Chatbox ManualChatbox => _manualChatbox ??= new Chatbox("manual");
+    private Chatbox ManualChatbox => _manualChatbox ??= new Chatbox("manual", () => ManualSendCompleted?.Invoke());
 
     // FORK: typing indicator for the Send text box. Plain OSC, so it works
     // without Start. Gated on SendToChatbox: no chatbox, no indicator.

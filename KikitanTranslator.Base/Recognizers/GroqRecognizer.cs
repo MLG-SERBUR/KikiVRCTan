@@ -16,6 +16,7 @@ public class GroqRecognizer : IRecognizer
     public event OnRecognizerStatus? OnRecognizerStatusChanged;
 
     private readonly ICapture _capture;
+    private readonly Func<bool>? _shouldSilenceAudio;
     private readonly HttpClient _httpClient = new();
 
     private RecognizerStatus _status = RecognizerStatus.NotStarted;
@@ -28,9 +29,10 @@ public class GroqRecognizer : IRecognizer
 
     private string _language;
 
-    public GroqRecognizer(ICapture capture)
+    public GroqRecognizer(ICapture capture, Func<bool>? shouldSilenceAudio = null)
     {
         _capture = capture;
+        _shouldSilenceAudio = shouldSilenceAudio;
         _capture.OnDataReceived += OnDataReceived;
     }
 
@@ -97,6 +99,13 @@ public class GroqRecognizer : IRecognizer
 
     private void OnDataReceived(float[] samples, bool speech)
     {
+        if (_shouldSilenceAudio?.Invoke() == true)
+        {
+            // Keep streaming silent frames through the active utterance so
+            // the batch recognizer finalizes at the natural speech boundary.
+            // Never modify capture's shared array.
+            samples = new float[samples.Length];
+        }
         lock (_frameQueue) _frameQueue.Enqueue((samples, speech));
         _ = DrainQueueAsync();
     }

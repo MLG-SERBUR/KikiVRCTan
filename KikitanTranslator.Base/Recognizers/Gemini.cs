@@ -13,7 +13,7 @@ using Websocket.Client;
 
 namespace KikitanTranslator.Base.Recognizers;
 
-public class Gemini(ICapture capture) : IRecognizer
+public class Gemini(ICapture capture, Func<bool>? shouldSilenceAudio = null) : IRecognizer
 {
     private WebsocketClient? _client;
 
@@ -175,13 +175,16 @@ public class Gemini(ICapture capture) : IRecognizer
     
     private void OnAudioData(float[] samples, bool speech)
     {
+        var audioSamples = shouldSilenceAudio?.Invoke() == true
+            ? new float[samples.Length]
+            : speech ? samples : new float[1600];
         var payload = new
         {
             realtimeInput = new
             {
                 audio = new
                 {
-                    data =  FloatArrayToBase64(speech ? samples : new float[1600]),
+                    data = FloatArrayToBase64(audioSamples),
                     mimeType = "audio/pcm;rate=16000"
                 }
             }
