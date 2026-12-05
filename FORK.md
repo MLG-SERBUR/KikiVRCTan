@@ -192,7 +192,11 @@ heap, working set, private bytes) from the same benchmark work.
   translation, no "(original)" suffix (`Chatbox.SendVerbatim`); when it
   is on, the text is translated as before. The indicator
   is keystrokes-only — speech output never sends it — and only character
-  keys trigger it (Backspace, Delete, arrows, Enter never do). The clear
+  keys trigger it (Backspace, Delete, arrows, Enter never do). True goes
+  out only once, when typing starts (false-to-true transition), not on
+  every keystroke: one True per keystroke is a burst of ~50 packets for
+  a long message, and VRChat's OSC rate limit can drop the False that
+  follows it, leaving the indicator stuck. The clear
   runs on a thread-pool timer, not a `DispatcherTimer`: the old 5s idle
   clear and 1s post-send re-clear both ran on `DispatcherTimer`s and the
   typed indicator still took ~15s to clear while the speech one (cleared

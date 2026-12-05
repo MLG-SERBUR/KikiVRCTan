@@ -996,13 +996,23 @@ public sealed partial class MainPage : Page
     // it 5s after the last keystroke, so VRChat never shows a stuck
     // indicator. Works without Start (plain OSC). Starting to type again
     // also ends any repeat-clear window from the last send/clear.
+    // True goes out only on the false-to-true transition (once when
+    // typing starts), not on every keystroke: one True per keystroke is
+    // a burst of ~50 packets for a long message, and VRChat's OSC rate
+    // limit can drop the False that follows it, leaving the indicator
+    // stuck. The indicator is already on once True has gone out, so
+    // repeats add nothing. (Dec 4 log: both stuck sends had ~50 True
+    // packets, translation ~0.3s, message landed with the clear.)
     private void OnManualBoxTyped()
     {
-        _engine.SetTyping(true);
+        if (!_manualTypingOn)
+        {
+            _engine.SetTyping(true);
+            LogTypingDebug("manual keystroke -> true");
+        }
         _manualTypingOn = true;
         _lastManualKeystroke = DateTime.UtcNow;
         _manualClearUntil = DateTime.MinValue;
-        LogTypingDebug("manual keystroke -> true");
     }
 
     // FORK: debug log for a stuck typing indicator — reason lines at the
