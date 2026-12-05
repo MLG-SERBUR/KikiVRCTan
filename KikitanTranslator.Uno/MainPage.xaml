@@ -696,7 +696,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch" Margin="8,8,8,8">
+            <Grid x:Name="ManualInputGrid" HorizontalAlignment="Stretch" Margin="0,8,8,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="0" />
                     <ColumnDefinition Width="Auto" />
